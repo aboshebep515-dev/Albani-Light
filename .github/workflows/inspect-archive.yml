@@ -47,7 +47,7 @@ jobs:
           set -euo pipefail
           ROOT="$(dirname "$(find /tmp/albani-extracted -type f -name package.json | head -1)")"
           test -n "$ROOT"
-          test -f "$ROOT/src/CircularHomeNav.tsx"
+          test -f "$(find "$ROOT" -type f -name CircularHomeNav.tsx -print -quit)"
           mkdir -p /tmp/albani-diagnostic
           tar -czf /tmp/albani-diagnostic/albani-source-snapshot.tar.gz -C "$ROOT" --exclude=node_modules --exclude=dist --exclude=.git .
           echo "SOURCE_ROOT=$ROOT"
