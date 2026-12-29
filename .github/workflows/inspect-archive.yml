@@ -65,7 +65,7 @@ jobs:
           python3 "$ROOT/scripts/apply-cool-theme.py" "$ROOT"
           cd "$ROOT"
           node --version
-          npm install --no-audit --no-fund
+          npm install --legacy-peer-deps --no-audit --no-fund
           npm run lint
           npm run build
           tar -czf /tmp/albani-validation/albani-source-cool-theme.tar.gz --exclude=node_modules --exclude=dist --exclude=.git -C "$ROOT" .
