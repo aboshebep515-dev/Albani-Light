@@ -1,0 +1,43 @@
+name: Legacy browser API fallback source audit
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/legacy-api-fallback-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and inspect legacy API call sites
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          cd /tmp/albani-src
+          python3 - <<'PY'
+          import pathlib
+          checks = {
+            "src/components/OfficialPdfReader.tsx": [(75,135)],
+            "src/services/pdfReaderService.ts": [(285,335)],
+            "src/services/audioStorage.ts": [(900,950)],
+            "src/main.tsx": [(1,35)],
+            "src/services/notificationService.ts": [(155,195)],
+            "src/services/updateService.ts": [(190,225),(340,375)],
+          }
+          for name,ranges in checks.items():
+              p=pathlib.Path(name)
+              print("\\n=== "+name+" exists="+str(p.exists())+" ===")
+              if not p.exists(): continue
+              lines=p.read_text(errors="replace").splitlines()
+              for a,b in ranges:
+                  print(f"--- lines {a}-{b} ---")
+                  for n in range(a,min(b,len(lines))+1):
+                      print(f"{n}: {lines[n-1]}")
+          PY
