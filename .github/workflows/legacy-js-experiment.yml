@@ -58,7 +58,7 @@ jobs:
           s=s.replace("      react(),","      react(),\n      legacy({ targets: ['chrome 37'], renderLegacyChunks: true, modernPolyfills: true }),")
           v.write_text(s)
           css=pathlib.Path("src/index.css"); s=css.read_text().replace('@import "tailwindcss";','@tailwind base;\n@tailwind components;\n@tailwind utilities;'); css.write_text(s)
-          pathlib.Path("postcss.config.cjs").write_text("module.exports = { plugins: { tailwindcss: { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'] }, autoprefixer: {} } };\n")
+          pathlib.Path("postcss.config.cjs").write_text("module.exports = { plugins: { tailwindcss: { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'] }, 'postcss-css-variables': { preserve: false }, autoprefixer: {} } };\n")
           print("Only disposable runner copy changed; archive/repository source untouched.")
           PY
           mkdir -p src/assets
