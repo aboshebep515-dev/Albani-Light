@@ -1,0 +1,48 @@
+name: Detailed old WebView API compatibility scan
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/webview-api-compat-detail.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect potentially unavailable browser APIs and fallbacks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
+          cd "$ROOT"
+          python3 - <<'PY'
+          import pathlib,re
+          pats = [
+            "navigator.storage","navigator?.storage","estimate()","persist()",
+            "ReadableStream","getReader(","response.body","IntersectionObserver",
+            "ResizeObserver","Promise.allSettled","replaceAll(","randomUUID",
+            "Object.hasOwn","structuredClone","crypto.randomUUID","AbortController",
+            "TextEncoder","TextDecoder","URL.canParse","matchAll(","requestIdleCallback",
+            "OffscreenCanvas","showOpenFilePicker","FileSystemHandle","CompressionStream",
+            "Array.prototype.at",".at(","Intl.Segmenter","BroadcastChannel","visualViewport",
+          ]
+          skip={".git","node_modules","dist","dist_public","build","build-outputs",".gradle"}
+          for p in pathlib.Path(".").rglob("*"):
+              if not p.is_file() or p.suffix.lower() not in (".ts",".tsx",".js",".jsx",".mjs",".cjs",".html"): continue
+              if any(x in skip for x in p.parts): continue
+              try: lines=p.read_text(errors="replace").splitlines()
+              except Exception: continue
+              for i,line in enumerate(lines):
+                  found=[x for x in pats if x in line]
+                  if found:
+                      print(f"\n=== {p}:{i+1} API={','.join(found)} ===")
+                      for n in range(max(0,i-3),min(len(lines),i+5)):
+                          print(f"{n+1}: {lines[n][:400]}")
+          PY
