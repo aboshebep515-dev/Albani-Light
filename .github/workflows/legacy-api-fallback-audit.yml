@@ -31,7 +31,7 @@ jobs:
             "src/services/notificationService.ts": [(155,195)],
             "src/services/updateService.ts": [(190,225),(340,375)],
             "android/app/src/main/java/com/albani/heritage/MainActivity.kt": [(1625,1695),(1760,1805)],
-            "scripts/build_zips.py": [(257,350),(350,460)],
+            "scripts/build_zips.py": [(1,256),(257,460)],
           }
           for name,ranges in checks.items():
               p=pathlib.Path(name)
