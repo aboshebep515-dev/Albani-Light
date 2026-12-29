@@ -34,17 +34,17 @@ jobs:
           d.setdefault("devDependencies",{})["tailwindcss"]="3.4.19"
           d.setdefault("devDependencies",{})["postcss"]="^8.5.6"
           d.setdefault("devDependencies",{})["autoprefixer"]="^10.4.21"
-          p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\\n")
+          p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n")
           v=pathlib.Path("vite.config.ts")
           s=v.read_text()
-          s=s.replace("import tailwindcss from '@tailwindcss/vite';\\n","")
-          s=s.replace("      tailwindcss(),\\n","")
+          s=s.replace("import tailwindcss from '@tailwindcss/vite';\n","")
+          s=s.replace("      tailwindcss(),\n","")
           v.write_text(s)
           css=pathlib.Path("src/index.css")
           s=css.read_text()
-          s=s.replace('@import "tailwindcss";','@tailwind base;\\n@tailwind components;\\n@tailwind utilities;')
+          s=s.replace('@import "tailwindcss";','@tailwind base;\n@tailwind components;\n@tailwind utilities;')
           css.write_text(s)
-          pathlib.Path("postcss.config.cjs").write_text("module.exports = { plugins: { tailwindcss: { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'] }, autoprefixer: {} } };\\n")
+          pathlib.Path("postcss.config.cjs").write_text("module.exports = { plugins: { tailwindcss: { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'] }, autoprefixer: {} } };\n")
           # Vite/Tailwind v3 content config is explicit in PostCSS plugin options.
           print("Changed only disposable /tmp source copy; no repository source archive was edited.")
           PY
