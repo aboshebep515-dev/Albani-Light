@@ -1,0 +1,88 @@
+name: Albani Light native dependency audit
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble and extract project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          test -f /tmp/albani-src/android/gradlew
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Resolve Android dependencies and merged manifest only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/albani-src/android
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          chmod +x ./gradlew
+          echo "=== DEBUG RUNTIME DEPENDENCY GRAPH ==="
+          ./gradlew :app:dependencies --configuration debugRuntimeClasspath --no-daemon --console=plain > /tmp/deps.txt
+          grep -E "core-splashscreen|androidx.activity:activity|androidx.appcompat:appcompat|androidx.webkit:webkit|androidx.core:core-ktx|cordova|capacitor" /tmp/deps.txt || true
+          echo "=== INDIVIDUAL DEPENDENCY INSIGHT ==="
+          for dep in core-splashscreen activity-ktx appcompat webkit core-ktx; do
+            echo "--- $dep ---"
+            ./gradlew :app:dependencyInsight --dependency "$dep" --configuration debugRuntimeClasspath --no-daemon --console=plain || true
+          done
+          echo "=== PROCESS MANIFEST ONLY; NO APK TASKS ==="
+          ./gradlew :app:processDebugMainManifest --no-daemon --console=plain
+          echo "=== MERGED MANIFESTS ==="
+          find app/build/intermediates -type f -name AndroidManifest.xml -path '*merged*' -print -exec sed -n '1,180p' {} \;
+          echo "=== MANIFEST MERGER BLAME REPORTS ==="
+          find app/build/outputs/logs -type f -maxdepth 2 -print -exec grep -n -E 'uses-sdk|minSdk|core-splashscreen|activity|appcompat|webkit' {} \; || true
+      - name: Inspect native source API guards and Cordova references
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, re, os
+          root=pathlib.Path('/tmp/albani-src')
+          skip={'.git','node_modules','build','.gradle','dist','dist_public'}
+          print('=== APP GRADLE AND SETTINGS ===')
+          for rel in ('android/settings.gradle','android/app/build.gradle','android/variables.gradle','android/app/src/main/res/xml/config.xml'):
+              p=root/rel
+              if p.exists(): print('\\n--- '+rel+' ---\\n'+p.read_text(errors='replace'))
+          print('=== CORDOVA REFERENCES OUTSIDE DEPENDENCY FOLDERS ===')
+          pat=re.compile(r'cordova-android|cordova\\.plugin|CordovaActivity|CordovaWebView|cordova_plugins|org\\.apache\\.cordova',re.I)
+          for current,dirs,files in os.walk(root):
+              dirs[:]=[d for d in dirs if d not in skip]
+              for name in files:
+                  p=pathlib.Path(current)/name
+                  if p.suffix.lower() not in ('.gradle','.kts','.json','.xml','.kt','.java','.js','.ts','.tsx'): continue
+                  try: lines=p.read_text(errors='replace').splitlines()
+                  except Exception: continue
+                  hits=[(i,s) for i,s in enumerate(lines,1) if pat.search(s)]
+                  if hits:
+                      print('\\n---',p.relative_to(root),'---')
+                      for i,s in hits[:30]: print(f'{i}: {s[:300]}')
+          print('=== ANDROID API MARKERS IN NATIVE SOURCES ===')
+          native=root/'android/app/src/main'
+          pat=re.compile(r'installSplashScreen|AudioFocusRequest|RELATIVE_PATH|IS_PENDING|FLAG_IMMUTABLE|setAndAllowWhileIdle|NotificationChannel|POST_NOTIFICATIONS|Build\\.VERSION|SDK_INT|WebViewAssetLoader|OnBackPressedCallback|ActivityResultContracts',re.I)
+          if native.exists():
+              for p in native.rglob('*'):
+                  if p.is_file() and p.suffix.lower() in ('.kt','.java'):
+                      lines=p.read_text(errors='replace').splitlines()
+                      hits=[i for i,s in enumerate(lines) if pat.search(s)]
+                      if hits:
+                          print('\\n---',p.relative_to(root),'---')
+                          shown=set()
+                          for i in hits:
+                              for j in range(max(0,i-2),min(len(lines),i+3)):
+                                  if j not in shown: print(f'{j+1}: {lines[j][:300]}'); shown.add(j)
+          PY
