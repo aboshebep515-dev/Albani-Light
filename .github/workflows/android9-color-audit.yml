@@ -56,7 +56,7 @@ jobs:
               base = root / folder
               if base.exists():
                   source_files += [x for x in base.rglob("*") if x.is_file() and x.suffix.lower() in (".tsx", ".jsx", ".ts", ".js", ".html")]
-          color_pat = re.compile(r"(?:text|bg|border|ring|from|via|to|fill|stroke)-(?:yellow|amber|gold|white|slate|gray|stone|zinc|neutral|\\[#[0-9a-fA-F]{3,8}\\]|\\[rgb|\\[oklch)", re.I)
+          color_pat = re.compile(r"(?:text|bg|border|ring|from|via|to|fill|stroke)-(?:yellow|amber|white|slate|gray|stone|zinc|neutral)|#[0-9a-fA-F]{3,8}", re.I)
           keyword_pat = re.compile(r"(gold|yellow|amber|#D4AF37|#E5C158|#C59B27|text-white|bg-white)", re.I)
           for f in source_files:
               lines = f.read_text(errors="replace").splitlines()
