@@ -123,17 +123,24 @@ jobs:
           vf=root/"vite.config.ts"
           if vf.exists(): print(vf.read_text(errors="replace")[:12000])
           print("\\n=== CORDOVA USAGE / PLUGINS ===")
+          import os
+          skip_dirs={".git","node_modules","dist","dist_public","build",".gradle"}
+          suffixes={".gradle",".kts",".json",".xml",".kt",".java",".js",".ts",".tsx"}
+          cordova_pat=re.compile(r"cordova|CordovaWebView|CordovaActivity|cordova_plugins",re.I)
+          print("=== ROOT ANDROID/CORDOVA REFERENCE SCAN (excluding generated/dependency folders) ===")
           for base in (root, root / "android"):
-              if base.exists():
-                  for f in base.rglob("*"):
-                      if f.is_file() and f.suffix.lower() in (".gradle", ".gradle.kts", ".json", ".xml", ".kt", ".java", ".js", ".ts", ".tsx"):
-                          try: data=f.read_text(errors="replace")
-                          except Exception: continue
-                          if re.search(r"cordova|cordova-android|cordova\\.plugin|CordovaWebView|CordovaActivity|cordova_plugins", data, re.I):
-                              print("\\n---", f.relative_to(root), "---")
-                              for n,line in enumerate(data.splitlines(),1):
-                                  if re.search(r"cordova|cordova-android|cordova\\.plugin|CordovaWebView|CordovaActivity|cordova_plugins", line, re.I):
-                                      print(f"{n}: {line[:300]}")
+              if not base.exists(): continue
+              for current, dirs, names in os.walk(base):
+                  dirs[:]=[d for d in dirs if d not in skip_dirs]
+                  for name in names:
+                      f=pathlib.Path(current)/name
+                      if f.suffix.lower() not in suffixes: continue
+                      try: data=f.read_text(errors="replace")
+                      except Exception: continue
+                      if cordova_pat.search(data):
+                          print("\\n---", f.relative_to(root), "---")
+                          for n,line in enumerate(data.splitlines(),1):
+                              if cordova_pat.search(line): print(f"{n}: {line[:300]}")
           print("\\n=== ANDROID SOURCE / CONFIG FILE INVENTORY ===")
           for rel in ("android/settings.gradle", "android/settings.gradle.kts", "android/app/src/main/AndroidManifest.xml", "android/app/src/main/java", "android/app/src/main/kotlin", "android/gradle/wrapper/gradle-wrapper.properties"):
               p=root/rel
