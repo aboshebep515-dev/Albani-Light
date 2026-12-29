@@ -29,16 +29,18 @@ jobs:
           import json,pathlib
           tts=pathlib.Path("src/services/ttsService.ts")
           source=tts.read_text()
-          old = r'.split(/(?<=[.!؟؛:\n])\s+/)'
-          if old not in source:
-              raise SystemExit("Expected legacy-incompatible TTS regex not found; refusing blind edit")
-          new = r"""const sentenceParts = para.split(/([.!؟؛:\n])\s+/);
+          start=source.find("      const sentences = para")
+          end=source.find("      for (const sent of sentences)", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Expected TTS sentence block not found; refusing blind edit")
+          new = r"""      const sentenceParts = para.split(/([.!؟؛:\n])\s+/);
                 const sentences: string[] = [];
                 for (let i = 0; i < sentenceParts.length; i += 2) {
-                  const sentence = `${sentenceParts[i] || ''}${sentenceParts[i + 1] || ''}`.trim();
+                  const sentence = \`\${sentenceParts[i] || ''}\${sentenceParts[i + 1] || ''}\`.trim();
                   if (sentence) sentences.push(sentence);
-                }"""
-          source=source.replace(old,new)
+                }
+          """
+          source=source[:start]+new+source[end:]
           tts.write_text(source)
           print("Patched TTS sentence splitting without lookbehind; punctuation retained.")
           p=pathlib.Path("package.json"); d=json.loads(p.read_text())
