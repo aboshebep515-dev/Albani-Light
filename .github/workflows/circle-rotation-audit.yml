@@ -47,6 +47,12 @@ jobs:
           for path,line,text in hits[:350]:
             print(f'{path}:{line}: {text}')
           if not hits: print('No explicit rotation or animation patterns found in extracted source.')
+          wheel=pathlib.Path("src/components/CircularHomeNav.tsx")
+          if wheel.exists():
+            lines=wheel.read_text(errors='replace').splitlines()
+            print('=== CIRCULAR HOME NAV SOURCE: LINES 65-275 ===')
+            for i in range(64,min(275,len(lines))):
+              print(f'{i+1}: {lines[i]}')
           PY
 
 # Read-only audit: inspect wheel rotation and animation behavior; no application files are modified.
