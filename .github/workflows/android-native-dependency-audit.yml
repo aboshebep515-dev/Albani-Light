@@ -99,7 +99,21 @@ jobs:
           echo "=== TEMPORARY API 21 MANIFEST MERGE (NO APK) ==="
           ./gradlew :app:processDebugMainManifest --no-daemon --console=plain
           grep -n -A2 -B1 'uses-sdk' app/build/intermediates/merged_manifest/debug/AndroidManifest.xml
-          echo "=== TEMPORARY API 21 KOTLIN COMPILE ONLY (NO APK) ==="
+          echo "=== TEMPORARY API 21 PENDINGINTENT FLAG GUARD EXPERIMENT (NO SOURCE COMMIT) ==="
+          python3 - <<'PY'
+          import pathlib,sys
+          p=pathlib.Path("app/src/main/java/com/albani/heritage/AlbaniReminderScheduler.kt")
+          s=p.read_text()
+          old1="PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE"
+          new1="PendingIntent.FLAG_UPDATE_CURRENT or (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)"
+          count=s.count(old1)
+          if count != 2:
+              print("Expected exactly 2 immutable-flag call sites; found",count)
+              sys.exit(1)
+          p.write_text(s.replace(old1,new1))
+          print("Applied a temporary API-23+ guard at both PendingIntent call sites in /tmp only.")
+          PY
+          echo "=== TEMPORARY API 21 KOTLIN COMPILE WITH GUARDED FLAGS (NO APK) ==="
           ./gradlew :app:compileDebugKotlin --no-daemon --console=plain
           cp /tmp/variables.gradle.original variables.gradle
           echo "API 21 validation task completed; source archive and repository remain unchanged."
