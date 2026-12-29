@@ -33,6 +33,18 @@ jobs:
           for n,line in enumerate(lines,1):
               if n<=180: print(f"{n}: {line}")
           PY
+          echo "=== PDFJS API USAGE IN APPLICATION ==="
+          python3 - <<'PY'
+          import pathlib
+          for name in ["src/components/OfficialPdfReader.tsx","src/services/pdfReaderService.ts"]:
+              p=pathlib.Path(name)
+              if not p.exists(): continue
+              lines=p.read_text(errors="replace").splitlines()
+              for i,line in enumerate(lines):
+                  if any(x in line for x in ["getViewport(","getDocument(","GlobalWorkerOptions","loadingTask.promise","page.render("]):
+                      print(f"\n=== {name}:{i+1} ===")
+                      for n in range(max(0,i-2),min(len(lines),i+4)): print(f"{n+1}: {lines[n]}")
+          PY
           echo "=== CURRENT STATIC PDF.JS MARKERS ==="
           python3 - <<'PY'
           import pathlib
