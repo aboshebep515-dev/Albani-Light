@@ -1,0 +1,91 @@
+name: Deep compatibility audit (read-only, no APK)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout diagnostic repository
+        uses: actions/checkout@v4
+
+      - name: Reassemble and extract original project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(stat -c%s 'الالباني (4).001')" = "17158718"
+          test "$(stat -c%s 'الالباني (4).002')" = "17158718"
+          cat 'الالباني (4).001' 'الالباني (4).002' > /tmp/albani-project.bin
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq p7zip-full ripgrep
+          mkdir -p /tmp/albani-project
+          7z x /tmp/albani-project.bin -o/tmp/albani-project -y >/tmp/extract.log
+          echo "Extraction completed."
+          find /tmp/albani-project -type f | wc -l
+
+      - name: Audit Capacitor, browser APIs and Android native code
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT=/tmp/albani-project
+          OUT="$GITHUB_WORKSPACE/audit-output"
+          mkdir -p "$OUT"
+
+          {
+            echo "DEEP COMPATIBILITY AUDIT — READ ONLY"
+            echo "Generated: $(date -u +%FT%TZ)"
+            echo "No APK build or source modification was performed."
+            echo
+            echo "=== Project files and counts ==="
+            find "$ROOT" -type f | wc -l | awk '{print "Total files: "$1}'
+            find "$ROOT" -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \) | wc -l | awk '{print "JS/TS files: "$1}'
+            find "$ROOT" -type f \( -name '*.java' -o -name '*.kt' \) | wc -l | awk '{print "Java/Kotlin files: "$1}'
+            find "$ROOT" -type f -name '*.css' | wc -l | awk '{print "CSS files: "$1}'
+            echo
+            echo "=== Native Android source inventory ==="
+            find "$ROOT" -type f \( -name '*.java' -o -name '*.kt' -o -name 'AndroidManifest.xml' -o -name '*.gradle' -o -name 'gradle.properties' \) | sed "s#^$ROOT/##" | sort
+            echo
+            echo "=== Capacitor packages declared in package manifests/locks ==="
+            rg -n --glob 'package.json' --glob 'bun.lock*' --glob 'package-lock.json' --glob 'yarn.lock' --glob 'pnpm-lock.yaml' '@capacitor/|capacitor-' "$ROOT" 2>/dev/null | head -n 500 || true
+            echo
+            echo "=== Capacitor imports and API usage (source excerpts) ==="
+            rg -n -i --glob '*.{ts,tsx,js,jsx,java,kt}' '(from|require\()\s*["\x27]@capacitor/|Capacitor\.(isNativePlatform|getPlatform|convertFileSrc|registerPlugin)|registerPlugin\(|Plugins\.|LocalNotifications|PushNotifications|Filesystem|Preferences|Share\.|Clipboard\.|Camera\.|StatusBar\.|App\.|Browser\.|Haptics\.|Network\.|Device\.|Geolocation\.|Keyboard\.|SplashScreen\.|SpeechRecognition|BackgroundRunner' "$ROOT" 2>/dev/null | head -n 1200 || true
+            echo
+            echo "=== Browser/Web API usage (counts) ==="
+            for term in 'navigator.mediaDevices' 'getUserMedia' 'speechSynthesis' 'SpeechRecognition' 'localStorage' 'sessionStorage' 'indexedDB' 'crypto.subtle' 'fetch(' 'new Blob' 'FileReader' 'Notification' 'serviceWorker' 'AudioContext' 'requestIdleCallback' 'IntersectionObserver' 'ResizeObserver' 'matchMedia' 'WebSocket' 'navigator.share' 'navigator.clipboard'; do
+              count=$(rg -l -F --glob '*.{ts,tsx,js,jsx}' "$term" "$ROOT" 2>/dev/null | wc -l)
+              printf '%-28s %s files\n' "$term" "$count"
+            done
+            echo
+            echo "=== Browser/Web API source excerpts ==="
+            rg -n -i --glob '*.{ts,tsx,js,jsx}' 'navigator\.mediaDevices|getUserMedia|speechSynthesis|SpeechRecognition|localStorage|sessionStorage|indexedDB|crypto\.subtle|new Blob|FileReader|Notification|serviceWorker|AudioContext|requestIdleCallback|IntersectionObserver|ResizeObserver|matchMedia|navigator\.share|navigator\.clipboard' "$ROOT" 2>/dev/null | head -n 1000 || true
+            echo
+            echo "=== CSS compatibility-sensitive patterns ==="
+            rg -n --glob '*.css' 'backdrop-filter|container-type|container-name|:has\(|:is\(|:where\(|color-mix\(|oklch\(|\bsvh\b|\bdvh\b|\bclamp\(|\bmin\(|\bmax\(|@supports|@container|--[a-zA-Z0-9_-]+:' "$ROOT" 2>/dev/null | head -n 1000 || true
+            echo
+            echo "=== Android SDK/Gradle configuration ==="
+            for f in $(find "$ROOT" -type f \( -name 'variables.gradle' -o -name 'build.gradle' -o -name 'settings.gradle' -o -name 'gradle-wrapper.properties' -o -name 'gradle.properties' -o -name 'AndroidManifest.xml' -o -name 'capacitor.config.*' -o -name 'package.json' -o -name 'tsconfig*.json' -o -name 'vite.config.*' \) | sort); do
+              echo "--- ${f#$ROOT/}"
+              if [[ "$f" == *".env"* ]]; then continue; fi
+              sed -E 's/((API_KEY|SECRET|TOKEN|PASSWORD|PRIVATE_KEY)[A-Za-z0-9_]*[[:space:]]*[:=][[:space:]]*).*/\1[REDACTED]/I' "$f" | head -n 260
+            done
+            echo
+            echo "=== Environment variable names only (values suppressed) ==="
+            find "$ROOT" -type f -name '.env*' -not -name '*example*' -print | sed "s#^$ROOT/##"
+            rg -o --no-filename --glob '*.{ts,tsx,js,jsx}' 'import\.meta\.env\.[A-Z0-9_]+' "$ROOT" 2>/dev/null | sort -u || true
+          } > "$OUT/deep-compat-report.txt"
+
+          find "$ROOT" -type f \( -name '*.java' -o -name '*.kt' \) | sed "s#^$ROOT/##" | sort > "$OUT/native-source-files.txt"
+          find "$ROOT" -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' -o -name '*.css' \) | sed "s#^$ROOT/##" | sort > "$OUT/source-file-inventory.txt"
+
+      - name: Upload audit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: albani-light-deep-audit
+          path: audit-output/
+          retention-days: 7
