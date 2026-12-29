@@ -93,7 +93,7 @@ jobs:
           main.write_text("import 'abortcontroller-polyfill/dist/abortcontroller-polyfill-only';\nimport 'whatwg-fetch';\n"+main.read_text())
           pathlib.Path("src/legacy-polyfills.d.ts").write_text("declare module 'abortcontroller-polyfill/dist/abortcontroller-polyfill-only';\n")
           print("Added temporary fetch and AbortController polyfills to the isolated build only.")
-                    print("Only disposable runner copy changed; archive/repository source untouched.")
+          print("Only disposable runner copy changed; archive/repository source untouched.")
           PY
           mkdir -p src/assets
           python3 - <<'PY'
