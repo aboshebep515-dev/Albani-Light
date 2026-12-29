@@ -1,0 +1,66 @@
+name: Tailwind 3.4 plus legacy JavaScript bundle experiment
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/legacy-js-experiment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare isolated legacy compatibility copy and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          cd /tmp/albani-src
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("package.json"); d=json.loads(p.read_text())
+          d.get("dependencies",{}).pop("@tailwindcss/vite",None)
+          d.setdefault("devDependencies",{})["tailwindcss"]="3.4.19"
+          d.setdefault("devDependencies",{})["postcss"]="^8.5.6"
+          d.setdefault("devDependencies",{})["autoprefixer"]="^10.4.21"
+          d.setdefault("devDependencies",{})["@vitejs/plugin-legacy"]="6.1.1"
+          p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n")
+          v=pathlib.Path("vite.config.ts"); s=v.read_text()
+          s=s.replace("import tailwindcss from '@tailwindcss/vite';\n","")
+          s=s.replace("import { viteSingleFile } from 'vite-plugin-singlefile';","import { viteSingleFile } from 'vite-plugin-singlefile';\nimport legacy from '@vitejs/plugin-legacy';")
+          s=s.replace("      tailwindcss(),\n","")
+          s=s.replace("      react(),","      react(),\n      legacy({ targets: ['Android >= 5'], renderLegacyChunks: true, modernPolyfills: true }),")
+          v.write_text(s)
+          css=pathlib.Path("src/index.css"); s=css.read_text().replace('@import "tailwindcss";','@tailwind base;\n@tailwind components;\n@tailwind utilities;'); css.write_text(s)
+          pathlib.Path("postcss.config.cjs").write_text("module.exports = { plugins: { tailwindcss: { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'] }, autoprefixer: {} } };\n")
+          print("Only disposable runner copy changed; archive/repository source untouched.")
+          PY
+          mkdir -p src/assets
+          python3 - <<'PY'
+          import base64,pathlib
+          data=base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8B/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9k=")
+          pathlib.Path("src/assets/logo.jpg").write_bytes(data)
+          PY
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npx vite build
+          echo "=== GENERATED LEGACY BUNDLE MARKERS ==="
+          python3 - <<'PY'
+          import pathlib,re
+          s=pathlib.Path("dist/index.html").read_text(errors="replace")
+          for label,pat in [("nomodule",r"nomodule"),("SystemJS",r"systemjs"),("legacy chunk",r"legacy"),("modulepreload",r"modulepreload"),("oklch",r"oklch\("),("color-mix",r"color-mix\("),("CSS vars",r"var\(--")]:
+              print(label, len(re.findall(pat,s,re.I)))
+          print("HTML bytes",len(s))
+          print("SCRIPT TAGS")
+          for x in re.findall(r"<script[^>]*>",s,re.I): print(x[:500])
+          PY
+          echo "=== TYPESCRIPT CHECK ==="
+          npx tsc --noEmit
