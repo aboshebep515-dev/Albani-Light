@@ -29,10 +29,10 @@ jobs:
           import json,pathlib
           tts=pathlib.Path("src/services/ttsService.ts")
           source=tts.read_text()
-          old='.split(/(?<=[.!؟؛:\\n])\\\\s+/)'
+          old = r'.split(/(?<=[.!؟؛:\\n])\\s+/)'
           if old not in source:
               raise SystemExit("Expected legacy-incompatible TTS regex not found; refusing blind edit")
-          new="""const sentenceParts = para.split(/([.!؟؛:\\n])\\\\s+/);
+          new = r"""const sentenceParts = para.split(/([.!؟؛:\\n])\\s+/);
                 const sentences: string[] = [];
                 for (let i = 0; i < sentenceParts.length; i += 2) {
                   const sentence = `${sentenceParts[i] || ''}${sentenceParts[i + 1] || ''}`.trim();
