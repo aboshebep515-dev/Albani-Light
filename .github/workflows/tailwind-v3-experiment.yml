@@ -1,0 +1,73 @@
+name: Tailwind 3.4 legacy compatibility experiment
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/tailwind-v3-experiment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Extract and prepare isolated Tailwind 3.4 test copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          cd /tmp/albani-src
+          echo "=== PRE-EXPERIMENT SOURCE ==="
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("package.json")
+          d=json.loads(p.read_text())
+          d.get("dependencies",{}).pop("@tailwindcss/vite",None)
+          d.setdefault("devDependencies",{})["tailwindcss"]="3.4.19"
+          d.setdefault("devDependencies",{})["postcss"]="^8.5.6"
+          d.setdefault("devDependencies",{})["autoprefixer"]="^10.4.21"
+          p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\\n")
+          v=pathlib.Path("vite.config.ts")
+          s=v.read_text()
+          s=s.replace("import tailwindcss from '@tailwindcss/vite';\\n","")
+          s=s.replace("      tailwindcss(),\\n","")
+          v.write_text(s)
+          css=pathlib.Path("src/index.css")
+          s=css.read_text()
+          s=s.replace('@import "tailwindcss";','@tailwind base;\\n@tailwind components;\\n@tailwind utilities;')
+          css.write_text(s)
+          pathlib.Path("postcss.config.cjs").write_text("module.exports = { plugins: { tailwindcss: { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'] }, autoprefixer: {} } };\\n")
+          # Vite/Tailwind v3 content config is explicit in PostCSS plugin options.
+          print("Changed only disposable /tmp source copy; no repository source archive was edited.")
+          PY
+          mkdir -p src/assets
+          python3 - <<'PY'
+          import base64,pathlib
+          data=base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8B/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9k=")
+          pathlib.Path("src/assets/logo.jpg").write_bytes(data)
+          PY
+          echo "=== INSTALL AND BUILD ==="
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npx vite build
+          echo "=== GENERATED CSS LEGACY FEATURE AUDIT ==="
+          python3 - <<'PY'
+          import pathlib,re
+          files=list(pathlib.Path("dist").rglob("*.css"))+list(pathlib.Path("dist").rglob("*.html"))
+          pats=[("oklch",r"oklch\\("),("color-mix",r"color-mix\\("),("@property",r"@property"),("cascade layers",r"@layer"),("CSS vars",r"var\\(--"),("modern slash rgba",r"rgba?\\([^)]*\\s/\\s")]
+          for f in files:
+              s=f.read_text(errors="replace")
+              print("FILE",f,"bytes",len(s))
+              for label,pat in pats:
+                  hits=list(re.finditer(pat,s,re.I))
+                  print(label,len(hits))
+                  if hits: print(" SAMPLE",s[max(0,hits[0].start()-90):hits[0].end()+160][:320])
+          PY
+          echo "=== BUILD FINISHED ==="
