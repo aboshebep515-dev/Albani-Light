@@ -45,7 +45,7 @@ jobs:
           print("Patched TTS sentence splitting without lookbehind; punctuation retained.")
           bz=pathlib.Path("scripts/build_zips.py")
           bsrc=bz.read_text()
-          old = '    if os.path.exists(public_index_path):\n        shutil.copy(public_index_path, os.path.join(android_pub, "index.html"))'
+          old = '        shutil.copy(public_index_path, os.path.join(android_pub, "index.html"))'
           extra = [
               '        with open(public_index_path, "r", encoding="utf-8") as index_file:',
               '            html = index_file.read()',
@@ -66,7 +66,7 @@ jobs:
           ]
           new = old + "\n" + "\n".join(extra)
           if old not in bsrc:
-              raise SystemExit("Expected Android index-copy block not found; refusing blind packaging edit")
+              raise SystemExit("Expected Android index-copy line not found; refusing blind packaging edit")
           bsrc=bsrc.replace(old,new,1)
           bz.write_text(bsrc)
           print("Added temporary Android copy for referenced local HTML assets.")
