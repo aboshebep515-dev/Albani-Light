@@ -1,0 +1,70 @@
+name: Deep native and media compatibility review (read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout diagnostic repository
+        uses: actions/checkout@v4
+      - name: Reassemble and extract project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/tmp/extract.log
+          echo "Extraction completed"
+          find /tmp/albani-src -type f | wc -l
+      - name: Collect selected source files without secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(find /tmp/albani-src -type f -name package.json -printf '%h\n' | head -1)"
+          test -n "$ROOT"
+          OUT="$RUNNER_TEMP/native-review"
+          mkdir -p "$OUT"
+          {
+            echo "READ-ONLY SOURCE REVIEW"
+            echo "Project root: $ROOT"
+            echo
+            for f in \
+              android/app/src/main/java/com/albani/heritage/MainActivity.kt \
+              android/app/src/main/java/com/albani/heritage/AlbaniReminderScheduler.kt \
+              android/app/src/main/java/com/albani/heritage/BootRescheduleReceiver.kt \
+              android/app/src/main/java/com/albani/heritage/InactivityNotificationReceiver.kt \
+              android/app/src/main/AndroidManifest.xml \
+              android/app/build.gradle android/build.gradle android/variables.gradle \
+              src/services/microphoneService.ts src/services/notificationService.ts \
+              src/services/ttsService.ts src/services/audioStorage.ts \
+              src/services/db.ts src/services/pdfReaderService.ts \
+              src/utils/clipboard.ts src/App.tsx; do
+              if [ -f "$ROOT/$f" ]; then
+                echo
+                echo "===== $f ====="
+                sed -n '1,2200p' "$ROOT/$f"
+              else
+                echo
+                echo "===== MISSING: $f ====="
+              fi
+            done
+          } > "$OUT/native-media-source-review.txt"
+          {
+            echo "=== Native API and compatibility markers ==="
+            rg -n --glob '*.kt' --glob '*.java' 'Build\.VERSION|VERSION_CODES|NotificationChannel|POST_NOTIFICATIONS|requestPermissions|registerForActivityResult|onRequestPermissionsResult|PendingIntent|FLAG_IMMUTABLE|FLAG_MUTABLE|setExactAndAllowWhileIdle|setAndAllowWhileIdle|WebView|addJavascriptInterface|evaluateJavascript|onBackPressed|SplashScreen' "$ROOT/android" || true
+            echo
+            echo "=== Media and browser API markers in app source ==="
+            rg -n --glob '*.{ts,tsx,js,jsx}' 'getUserMedia|mediaDevices|SpeechRecognition|webkitSpeechRecognition|speechSynthesis|Notification\(|indexedDB|localStorage|AudioContext|MediaRecorder|navigator\.share|clipboard|serviceWorker|requestPermission|Capacitor|registerPlugin' "$ROOT/src" || true
+            echo
+            echo "=== Android dependency versions ==="
+            rg -n 'minSdk|targetSdk|compileSdk|JavaVersion|jvmTarget|androidx|kotlin|com.android.tools.build:gradle' "$ROOT/android" --glob '*.gradle' --glob '*.properties' || true
+          } > "$OUT/compatibility-markers.txt"
+      - name: Upload selected source review
+        uses: actions/upload-artifact@v4
+        with:
+          name: albani-light-native-media-review
+          path: ${{ runner.temp }}/native-review/
+          if-no-files-found: error
+          retention-days: 7
