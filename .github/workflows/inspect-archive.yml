@@ -1,0 +1,57 @@
+name: Inspect Albani Light archive (no APK build)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect-archive.yml'
+      - 'الالباني (4).001'
+      - 'الالباني (4).002'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble and inspect archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(stat -c%s "الالباني (4).001")" -eq 17158718
+          test "$(stat -c%s "الالباني (4).002")" -eq 17158718
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani-reassembled.bin
+          echo "PARTS_OK bytes=$(stat -c%s /tmp/albani-reassembled.bin)"
+          file /tmp/albani-reassembled.bin
+          sudo apt-get update -qq
+          sudo apt-get install -y p7zip-full
+          mkdir -p /tmp/albani-extracted
+          7z x -y -o/tmp/albani-extracted /tmp/albani-reassembled.bin
+          echo "EXTRACT_OK"
+          echo "=== ROOT TREE ==="
+          find /tmp/albani-extracted -maxdepth 3 -type f | sed 's#^/tmp/albani-extracted/##' | head -250
+          echo "=== PROJECT FILES ==="
+          find /tmp/albani-extracted -type f \( -name package.json -o -name capacitor.config.ts -o -name capacitor.config.json -o -name build.gradle -o -name build.gradle.kts -o -name gradle-wrapper.properties -o -name AndroidManifest.xml -o -name vite.config.ts -o -name tsconfig.json \) -not -path '*/node_modules/*' -print
+          echo "=== ANDROID SDK CONFIG ==="
+          grep -RniE 'minSdk|targetSdk|compileSdk|com.android.tools.build:gradle|distributionUrl|@capacitor/(android|core)' /tmp/albani-extracted --include='*.gradle' --include='*.gradle.kts' --include='gradle-wrapper.properties' --include='package.json' --include='variables.gradle' --exclude-dir=node_modules | head -300 || true
+          echo "=== ARCHIVE SIZE ==="
+          du -sh /tmp/albani-extracted
+          find /tmp/albani-extracted -type f | wc -l
+      - name: Save diagnostic inventory
+        if: always()
+        run: |
+          mkdir -p /tmp/albani-diagnostic
+          if [ -d /tmp/albani-extracted ]; then
+            find /tmp/albani-extracted -maxdepth 4 -type f | sed 's#^/tmp/albani-extracted/##' > /tmp/albani-diagnostic/file-inventory.txt
+            find /tmp/albani-extracted -type f \( -name package.json -o -name capacitor.config.ts -o -name capacitor.config.json -o -name build.gradle -o -name build.gradle.kts -o -name gradle-wrapper.properties -o -name AndroidManifest.xml -o -name vite.config.ts -o -name variables.gradle \) -not -path '*/node_modules/*' -exec sh -c 'echo "===== $1"; sed -n "1,260p" "$1"' _ {} \; > /tmp/albani-diagnostic/project-configs.txt
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: albani-light-diagnostic
+          path: /tmp/albani-diagnostic/
+          if-no-files-found: warn
+          retention-days: 7
