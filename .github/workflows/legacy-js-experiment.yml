@@ -45,32 +45,26 @@ jobs:
           print("Patched TTS sentence splitting without lookbehind; punctuation retained.")
           bz=pathlib.Path("scripts/build_zips.py")
           bsrc=bz.read_text()
-          old = """    if os.path.exists(public_index_path):
-          shutil.copy(public_index_path, os.path.join(android_pub, "index.html"))
-          """
-          new = """    if os.path.exists(public_index_path):
-          shutil.copy(public_index_path, os.path.join(android_pub, "index.html"))
-          # Copy every local script/style resource referenced by the HTML, including Vite legacy polyfills and data-src entry chunks.
-          with open(public_index_path, "r", encoding="utf-8") as index_file:
-              html = index_file.read()
-          for tag in re.findall(r'<(?:script|link)\\\\b[^>]*>', html, flags=re.IGNORECASE):
-              for attr in ("src", "data-src", "href"):
-                  match = re.search(r'\\\\b' + attr + r'=["\\\\']([^"\\\\']+)["\\\\']', tag, flags=re.IGNORECASE)
-                  if not match:
-                      continue
-                  ref = match.group(1).split("?", 1)[0].split("#", 1)[0]
-                  if not ref or ref.startswith(("http:", "https:", "//", "data:", "#")):
-                      continue
-                  rel = ref.lstrip("./")
-                  if not rel or ".." in rel.split("/"):
-                      continue
-                  src = os.path.join(os.path.dirname(public_index_path), rel)
-                  dst = os.path.join(android_pub, rel)
-                  if os.path.isfile(src):
-                      os.makedirs(os.path.dirname(dst), exist_ok=True)
-                      shutil.copy2(src, dst)
-                      print("ANDROID_WEB_ASSET_COPIED", rel, os.path.getsize(dst))
-          """
+          old = '    if os.path.exists(public_index_path):\n        shutil.copy(public_index_path, os.path.join(android_pub, "index.html"))'
+          extra = [
+              '        with open(public_index_path, "r", encoding="utf-8") as index_file:',
+              '            html = index_file.read()',
+              '        for tag in re.findall(r"""<(?:script|link)\b[^>]*>""", html, flags=re.IGNORECASE):',
+              '            for ref in re.findall(r"""(?:src|data-src|href)="([^"]+)""", tag, flags=re.IGNORECASE):',
+              '                ref = ref.split("?", 1)[0].split("#", 1)[0]',
+              '                if not ref or ref.startswith(("http:", "https:", "//", "data:", "#")):',
+              '                    continue',
+              '                rel = ref.lstrip("./")',
+              '                if not rel or ".." in rel.split("/") or os.path.isabs(rel):',
+              '                    continue',
+              '                src = os.path.join(os.path.dirname(public_index_path), rel)',
+              '                dst = os.path.join(android_pub, rel)',
+              '                if os.path.isfile(src):',
+              '                    os.makedirs(os.path.dirname(dst), exist_ok=True)',
+              '                    shutil.copy2(src, dst)',
+              '                    print("ANDROID_WEB_ASSET_COPIED", rel, os.path.getsize(dst))',
+          ]
+          new = old + "\n" + "\n".join(extra)
           if old not in bsrc:
               raise SystemExit("Expected Android index-copy block not found; refusing blind packaging edit")
           bsrc=bsrc.replace(old,new,1)
