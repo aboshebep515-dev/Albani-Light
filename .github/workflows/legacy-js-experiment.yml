@@ -38,7 +38,7 @@ jobs:
           s=s.replace("import tailwindcss from '@tailwindcss/vite';\n","")
           s=s.replace("import { viteSingleFile } from 'vite-plugin-singlefile';","import { viteSingleFile } from 'vite-plugin-singlefile';\nimport legacy from '@vitejs/plugin-legacy';")
           s=s.replace("      tailwindcss(),\n","")
-          s=s.replace("      react(),","      react(),\n      legacy({ targets: ['Android >= 5'], renderLegacyChunks: true, modernPolyfills: true }),")
+          s=s.replace("      react(),","      react(),\n      legacy({ targets: ['chrome 37'], renderLegacyChunks: true, modernPolyfills: true }),")
           v.write_text(s)
           css=pathlib.Path("src/index.css"); s=css.read_text().replace('@import "tailwindcss";','@tailwind base;\n@tailwind components;\n@tailwind utilities;'); css.write_text(s)
           pathlib.Path("postcss.config.cjs").write_text("module.exports = { plugins: { tailwindcss: { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'] }, autoprefixer: {} } };\n")
@@ -59,6 +59,12 @@ jobs:
           for label,pat in [("nomodule",r"nomodule"),("SystemJS",r"systemjs"),("legacy chunk",r"legacy"),("modulepreload",r"modulepreload"),("oklch",r"oklch\("),("color-mix",r"color-mix\("),("CSS vars",r"var\(--")]:
               print(label, len(re.findall(pat,s,re.I)))
           print("HTML bytes",len(s))
+          for f in pathlib.Path("dist").glob("*legacy*.js"):
+              x=f.read_text(errors="replace")
+              print("LEGACY FILE",f.name,"bytes",len(x))
+              for label,pat in [("System.register",r"System\\.register"),("arrow",r"=>"),("const/let",r"\\b(?:const|let)\\b"),("class syntax",r"\\bclass\\s+[A-Za-z_$]"),("optional chaining",r"\\?\\."),("nullish",r"\\?\\?"),("async function",r"async\\s+function")]:
+                  print(" ",label,len(re.findall(pat,x)))
+              print("  SAMPLE",x[:350].replace("\\n"," "))
           print("SCRIPT TAGS")
           for x in re.findall(r"<script[^>]*>",s,re.I): print(x[:500])
           PY
