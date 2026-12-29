@@ -1,0 +1,35 @@
+name: Inspect legacy asset packaging implementation
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/inspect-legacy-packaging.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Print build_zips asset copy logic
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
+          cd "$ROOT"
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path("scripts/build_zips.py")
+          print("exists",p.exists())
+          if p.exists():
+              lines=p.read_text(errors="replace").splitlines()
+              for n,line in enumerate(lines,1):
+                  if 110 <= n <= 280: print(f"{n}: {line}")
+          PY
+          echo "=== ASSET JS REFERENCES AND COPIES ==="
+          grep -RIn --exclude-dir=node_modules --exclude-dir=.git -E 'legacy|polyfills|assets/public|copytree|copy2|copyfile|shutil.copy' scripts android 2>/dev/null | head -220 || true
