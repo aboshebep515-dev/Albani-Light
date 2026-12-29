@@ -40,6 +40,14 @@ jobs:
           PY
           echo "=== BUILD ==="
           npm run build
+          echo "=== ANDROID APP GRADLE ==="
+          find "$ROOT/android" -maxdepth 3 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'variables.gradle' \) -print
+          for f in "$ROOT"/android/app/build.gradle "$ROOT"/android/app/build.gradle.kts "$ROOT"/android/variables.gradle "$ROOT"/android/build.gradle; do
+            if [ -f "$f" ]; then
+              echo "===== $f ====="
+              cat "$f"
+            fi
+          done
           echo "=== GENERATED CSS COLOR SYNTAX ==="
           python3 - "$ROOT/dist" <<'PY'
           import pathlib, re, sys
