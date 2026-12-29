@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/inspect-archive.yml'
+      - '.github/scripts/apply-cool-theme.py'
       - 'الالباني (4).001'
       - 'الالباني (4).002'
   workflow_dispatch:
@@ -53,6 +54,30 @@ jobs:
           echo "SOURCE_ROOT=$ROOT"
           echo "SOURCE_FILES=$(find "$ROOT" -type f -not -path '*/node_modules/*' | wc -l)"
           sha256sum /tmp/albani-diagnostic/albani-source-snapshot.tar.gz
+      - name: Apply approved cool blue palette and validate web build
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(dirname "$(find /tmp/albani-extracted -type f -name package.json | head -1)")"
+          mkdir -p "$ROOT/scripts" /tmp/albani-validation
+          cp .github/scripts/apply-cool-theme.py "$ROOT/scripts/apply-cool-theme.py"
+          python3 "$ROOT/scripts/apply-cool-theme.py" "$ROOT"
+          cd "$ROOT"
+          node --version
+          npm install --no-audit --no-fund
+          npm run lint
+          npm run build
+          tar -czf /tmp/albani-validation/albani-source-cool-theme.tar.gz --exclude=node_modules --exclude=dist --exclude=.git -C "$ROOT" .
+          cp -a dist /tmp/albani-validation/dist
+          echo "WEB_BUILD_VALIDATION_OK"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: albani-light-cool-theme-validation
+          path: /tmp/albani-validation/
+          if-no-files-found: error
+          retention-days: 7
       - name: Save diagnostic inventory
         if: always()
         run: |
