@@ -50,7 +50,7 @@ jobs:
               '        with open(public_index_path, "r", encoding="utf-8") as index_file:',
               '            html = index_file.read()',
               '        for tag in re.findall(r"""<(?:script|link)\b[^>]*>""", html, flags=re.IGNORECASE):',
-              '            for ref in re.findall(r"""(?:src|data-src|href)="([^"]+)""", tag, flags=re.IGNORECASE):',
+              '            for ref in re.findall(r"""(?:src|data-src|href)=["]([^"]+)["]""", tag, flags=re.IGNORECASE):',
               '                ref = ref.split("?", 1)[0].split("#", 1)[0]',
               '                if not ref or ref.startswith(("http:", "https:", "//", "data:", "#")):',
               '                    continue',
@@ -141,6 +141,26 @@ jobs:
               matches=list(re.finditer(pat,css))
               print("CSS VAR PATTERN",pat,"count",len(matches))
               for m in matches[:8]: print(css[max(0,m.start()-100):m.end()+180].replace("\n"," ")[:300])
+          PY
+          echo "=== VERIFY ALL LOCAL HTML ASSET REFERENCES IN ANDROID PACKAGE ==="
+          python3 - <<'PY'
+          import pathlib,re,sys
+          root=pathlib.Path("android/app/src/main/assets/public")
+          html=(root/"index.html").read_text(errors="replace")
+          missing=[]
+          for tag in re.findall(r"""<(?:script|link)\b[^>]*>""",html,flags=re.I):
+              for ref in re.findall(r"""(?:src|data-src|href)=["]([^"]+)["]""",tag,flags=re.I):
+                  ref=ref.split("?",1)[0].split("#",1)[0]
+                  if not ref or ref.startswith(("http:","https:","//","data:","#")): continue
+                  rel=ref.lstrip("./")
+                  if not rel or ".." in rel.split("/") or pathlib.Path(rel).is_absolute(): continue
+                  target=root/rel
+                  if not target.is_file(): missing.append((ref,str(target)))
+                  else: print("ANDROID_ASSET_REFERENCE_OK",ref,target.stat().st_size)
+          if missing:
+              for ref,path in missing: print("ANDROID_ASSET_REFERENCE_MISSING",ref,path)
+              sys.exit(1)
+          print("ALL_LOCAL_HTML_ASSET_REFERENCES_RESOLVED")
           PY
           echo "=== STRICT ES5 PARSE OF LEGACY CHUNKS ==="
           node - <<'NODE'
