@@ -1,0 +1,50 @@
+name: Inspect circular wheel rotation behavior
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/circle-rotation-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble project and inspect rotation code
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          cd /tmp/albani-src
+          python3 - <<'PY'
+          import os, pathlib, re
+          root=pathlib.Path('.')
+          skip={'.git','node_modules','build','.gradle','dist','dist_public','coverage'}
+          patterns=[
+            re.compile(r'animate-spin|spin-slow|rotate-(?:\d+|\[)|@keyframes|animation(?:-name|-duration)?\s*:',re.I),
+            re.compile(r'rotate\s*\(|rotation|rotat(?:e|ing|ion)|wheel|circle|dial|orbital',re.I),
+            re.compile(r'requestAnimationFrame|setInterval|setTimeout|transition-transform|transform\s*:',re.I),
+          ]
+          extensions={'.css','.scss','.sass','.less','.html','.js','.jsx','.ts','.tsx','.vue','.json','.kt','.java'}
+          hits=[]
+          for current,dirs,files in os.walk(root):
+            dirs[:]=[d for d in dirs if d not in skip]
+            for name in files:
+              p=pathlib.Path(current)/name
+              if p.suffix.lower() not in extensions: continue
+              try: lines=p.read_text(errors='replace').splitlines()
+              except Exception: continue
+              for i,line in enumerate(lines):
+                if any(rx.search(line) for rx in patterns):
+                  hits.append((str(p),i+1,line.strip()[:260]))
+          print('TOTAL ROTATION/ANIMATION MATCHES:',len(hits))
+          for path,line,text in hits[:350]:
+            print(f'{path}:{line}: {text}')
+          if not hits: print('No explicit rotation or animation patterns found in extracted source.')
+          PY
