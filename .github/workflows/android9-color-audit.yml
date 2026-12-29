@@ -18,6 +18,29 @@ jobs:
           cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
           mkdir -p /tmp/albani-src
           7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+      - name: Build web assets for generated CSS verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
+          cd "$ROOT"
+          test -f package-lock.json
+          npm ci --no-audit --no-fund
+          npm run build
+          echo "=== GENERATED CSS COLOR SYNTAX ==="
+          python3 - "$ROOT/dist" <<'PY'
+          import pathlib, re, sys
+          root=pathlib.Path(sys.argv[1])
+          files=list(root.rglob("*.css"))
+          print("CSS_FILES:", len(files))
+          for f in files:
+              s=f.read_text(errors="replace")
+              print(f"FILE: {f.relative_to(root)} bytes={len(s)}")
+              for pat in (r"oklch\\(", r"color-mix\\(", r"--color-amber-[^:]+:", r"\\.text-amber-200[^}]*}", r"\\.border-amber-400[^}]*}"):
+                  hits=list(re.finditer(pat,s,re.I))
+                  print(f"  {pat}: {len(hits)} matches")
+                  for m in hits[:3]: print("   ",s[max(0,m.start()-100):min(len(s),m.end()+180)])
+          PY
       - name: Inspect exact color definitions and compatibility
         shell: bash
         run: |
