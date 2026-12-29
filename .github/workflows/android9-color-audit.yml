@@ -54,7 +54,7 @@ jobs:
           root=pathlib.Path(sys.argv[1])
           files=list(root.rglob("*.css")) + list(root.rglob("*.html"))
           print("CSS_AND_HTML_FILES:", len(files))
-          patterns=(r"oklch\\(", r"color-mix\\(", r"--color-amber-[^:]+:", r"\\.text-amber-200[^}]*}", r"\\.border-amber-400[^}]*}")
+          patterns=(r"oklch\(", r"color-mix\(", r"--color-amber-[^:]+:", r"\.text-amber-200[^}]*}", r"\.border-amber-400[^}]*}")
           for f in files:
               s=f.read_text(errors="replace")
               print(f"FILE: {f.relative_to(root)} bytes={len(s)}")
