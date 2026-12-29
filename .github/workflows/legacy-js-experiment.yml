@@ -48,6 +48,7 @@ jobs:
           d.setdefault("devDependencies",{})["tailwindcss"]="3.4.19"
           d.setdefault("devDependencies",{})["postcss"]="^8.5.6"
           d.setdefault("devDependencies",{})["autoprefixer"]="^10.4.21"
+          d.setdefault("devDependencies",{})["postcss-css-variables"]="0.19.0"
           d.setdefault("devDependencies",{})["@vitejs/plugin-legacy"]="6.1.1"
           p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n")
           v=pathlib.Path("vite.config.ts"); s=v.read_text()
