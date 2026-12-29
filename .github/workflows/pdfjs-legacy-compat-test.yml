@@ -45,7 +45,7 @@ jobs:
           ACORN_TARBALL="$(npm pack acorn@8.15.0 --silent)"
           mkdir -p /tmp/acorn
           tar -xzf "$ACORN_TARBALL" -C /tmp/acorn
-          for version in 2.16.105 3.11.174; do
+          for version in 1.10.100 2.0.943 2.6.347 2.10.377; do
             echo "=== PDFJS VERSION $version ==="
             TARBALL="$(npm pack "pdfjs-dist@$version" --silent)"
             mkdir -p "/tmp/pdfjs-$version"
@@ -55,13 +55,15 @@ jobs:
             node - "$ROOTPDF" <<'NODE'
           const fs=require('fs'), path=require('path'), acorn=require('/tmp/acorn/package');
           const root=process.argv[2];
-          for(const name of ['legacy/build/pdf.js','legacy/build/pdf.worker.js','legacy/build/pdf.min.js','legacy/build/pdf.worker.min.js']) {
-            const p=path.join(root,name);
-            if(!fs.existsSync(p)) continue;
-            const s=fs.readFileSync(p,'utf8');
-            try { acorn.parse(s,{ecmaVersion:5,sourceType:'script'}); console.log('ES5 PASS',name,s.length); }
-            catch(e) { console.log('ES5 FAIL',name,e.message); }
-            console.log('MARKERS',name,'globalThis',s.includes('globalThis'),'arrow',s.includes('=>'),'optional',s.includes('?.'),'nullish',s.includes('??'));
+          for(const dir of ['legacy/build','build']) {
+            for(const file of ['pdf.js','pdf.worker.js','pdf.min.js','pdf.worker.min.js']) {
+              const name=dir+'/'+file, p=path.join(root,name);
+              if(!fs.existsSync(p)) continue;
+              const s=fs.readFileSync(p,'utf8');
+              try { acorn.parse(s,{ecmaVersion:5,sourceType:'script'}); console.log('ES5 PASS',name,s.length); }
+              catch(e) { console.log('ES5 FAIL',name,e.message); }
+              console.log('MARKERS',name,'globalThis',s.includes('globalThis'),'arrow',s.includes('=>'),'optional',s.includes('?.'),'nullish',s.includes('??'));
+            }
           }
           NODE
           done
