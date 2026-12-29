@@ -22,42 +22,40 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="$(find /tmp/albani-src -type f -name package.json -printf '%h\\n' | head -1)"
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
           python3 - "$ROOT" <<'PY'
           import pathlib, re, sys, json
           root = pathlib.Path(sys.argv[1])
           print("PROJECT_ROOT:", root)
-          print("\\n=== PACKAGE VERSIONS ===")
           p = json.loads((root / "package.json").read_text())
+          print("\n=== PACKAGE VERSIONS ===")
           for group in ("dependencies", "devDependencies"):
               for k,v in (p.get(group) or {}).items():
                   if any(x in k.lower() for x in ("tailwind","react","vite","capacitor","postcss")):
                       print(group, k, v)
-          print("\\n=== CSS FILES ===")
           css_files = list(root.glob("src/**/*.css")) + list(root.glob("public/**/*.css"))
-          for f in css_files:
-              print(f.relative_to(root), "bytes=", f.stat().st_size)
-          print("\\n=== COLOR/THEME RELATED CSS LINES WITH CONTEXT ===")
-          pat = re.compile(r"(yellow|gold|amber|primary|accent|brand|theme|--[\\w-]*(?:color|bg|text|primary|accent|gold|yellow)|#[0-9a-fA-F]{3,8}\\b|oklch|color-mix|rgb\\(|rgba\\()", re.I)
+          print("\n=== CSS FILES ===")
+          for f in css_files: print(f.relative_to(root), "bytes=", f.stat().st_size)
+          print("\n=== COLOR/THEME RELATED CSS LINES WITH CONTEXT ===")
+          pat = re.compile(r"(yellow|gold|amber|primary|accent|brand|theme|--[\w-]*(?:color|bg|text|primary|accent|gold|yellow)|#[0-9a-fA-F]{3,8}\b|oklch|color-mix|rgb\(|rgba\()", re.I)
           for f in css_files:
               lines = f.read_text(errors="replace").splitlines()
               hits = [i for i,s in enumerate(lines) if pat.search(s)]
               if hits:
-                  print("\\n---", f.relative_to(root), "---")
+                  print("\n---", f.relative_to(root), "---")
                   shown=set()
                   for i in hits:
                       for j in range(max(0,i-2), min(len(lines),i+3)):
                           if j not in shown:
                               print(f"{j+1}: {lines[j]}")
                               shown.add(j)
-          print("\\n=== COMPATIBILITY MARKERS ===")
+          print("\n=== COMPATIBILITY MARKERS ===")
           js_files = list(root.glob("src/**/*.ts")) + list(root.glob("src/**/*.tsx")) + list(root.glob("src/**/*.js")) + list(root.glob("src/**/*.jsx"))
-          js_pat = re.compile(r"navigator\\.(?:serviceWorker|storage|mediaDevices)|ReadableStream|\\.getReader\\(|Promise\\.allSettled|\\.at\\(|replaceAll\\(|Object\\.hasOwn|randomUUID|ResizeObserver|IntersectionObserver|backdrop-filter|color-mix|oklch", re.I)
+          js_pat = re.compile(r"navigator\.(?:serviceWorker|storage|mediaDevices)|ReadableStream|\.getReader\(|Promise\.allSettled|\.at\(|replaceAll\(|Object\.hasOwn|randomUUID|ResizeObserver|IntersectionObserver", re.I)
           for f in js_files:
               for n,line in enumerate(f.read_text(errors="replace").splitlines(),1):
-                  if js_pat.search(line):
-                      print(f"{f.relative_to(root)}:{n}:{line.strip()[:260]}")
-          print("\\n=== VITE CONFIG ===")
+                  if js_pat.search(line): print(f"{f.relative_to(root)}:{n}:{line.strip()[:260]}")
+          print("\n=== VITE CONFIG ===")
           vf=root/"vite.config.ts"
           if vf.exists(): print(vf.read_text(errors="replace")[:12000])
           PY
