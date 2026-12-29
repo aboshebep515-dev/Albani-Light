@@ -62,8 +62,7 @@ jobs:
                   if not ref or ref.startswith(("http:", "https:", "//", "data:", "#")):
                       continue
                   rel = ref.lstrip("./")
-                  parts = pathlib.PurePosixPath(rel).parts
-                  if not rel or ".." in parts:
+                  if not rel or ".." in rel.split("/"):
                       continue
                   src = os.path.join(os.path.dirname(public_index_path), rel)
                   dst = os.path.join(android_pub, rel)
