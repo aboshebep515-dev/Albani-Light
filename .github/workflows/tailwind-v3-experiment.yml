@@ -61,7 +61,7 @@ jobs:
           python3 - <<'PY'
           import pathlib,re
           files=list(pathlib.Path("dist").rglob("*.css"))+list(pathlib.Path("dist").rglob("*.html"))
-          pats=[("oklch",r"oklch\\("),("color-mix",r"color-mix\\("),("@property",r"@property"),("cascade layers",r"@layer"),("CSS vars",r"var\\(--"),("modern slash rgba",r"rgba?\\([^)]*\\s/\\s")]
+          pats=[("oklch",r"oklch\("),("color-mix",r"color-mix\("),("@property",r"@property"),("cascade layers",r"@layer"),("CSS vars",r"var\(--"),("modern slash rgba",r"rgba?\([^)]*\s/\s")]
           for f in files:
               s=f.read_text(errors="replace")
               print("FILE",f,"bytes",len(s))
