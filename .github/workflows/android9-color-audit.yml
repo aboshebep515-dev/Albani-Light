@@ -153,3 +153,47 @@ jobs:
                           print("\\n---", f.relative_to(root), "---")
                           print(f.read_text(errors="replace")[:20000])
           PY
+
+      - name: Set up JDK 17 for Android dependency inspection
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK for dependency inspection
+        uses: android-actions/setup-android@v3
+      - name: Resolve Android dependencies without building an APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json -not -path '*/node_modules/*' | head -1)")"
+          cd "$ROOT/android"
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          chmod +x ./gradlew
+          echo "=== RESOLVED DEBUG RUNTIME DEPENDENCIES ==="
+          ./gradlew :app:dependencies --configuration debugRuntimeClasspath --no-daemon --console=plain > /tmp/android-deps.txt
+          grep -E "core-splashscreen|androidx.activity:activity|androidx.appcompat:appcompat|androidx.webkit:webkit|androidx.core:core-ktx|cordova|capacitor" /tmp/android-deps.txt || true
+          echo "=== PROCESS MANIFEST ONLY (NO APK) ==="
+          ./gradlew :app:processDebugMainManifest --no-daemon --console=plain
+          find app/build/intermediates -type f -name AndroidManifest.xml -path '*merged*' -print
+          echo "=== AAR METADATA FOR ANDROIDX LIBRARIES ==="
+          python3 - <<'PY'
+          import pathlib, zipfile
+          cache=pathlib.Path.home()/".gradle/caches/modules-2/files-2.1"
+          wanted=("core-splashscreen","activity","appcompat","webkit","core-ktx","core")
+          for group in ("androidx.core","androidx.activity","androidx.appcompat","androidx.webkit"):
+              base=cache/group
+              if not base.exists(): continue
+              for artifact in wanted:
+                  p=base/artifact
+                  if not p.exists(): continue
+                  for aar in p.rglob("*.aar"):
+                      print("\\n---", group, artifact, aar.parent.parent.name, "---")
+                      try:
+                          with zipfile.ZipFile(aar) as z:
+                              for name in ("AndroidManifest.xml","META-INF/com/android/build/gradle/aar-metadata.properties"):
+                                  if name in z.namelist():
+                                      data=z.read(name)
+                                      if name.endswith(".properties"): print(data.decode(errors="replace"))
+                                      else: print(data.decode(errors="replace")[:6000])
+                      except Exception as e: print("AAR_READ_ERROR",e)
+          PY
