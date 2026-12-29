@@ -42,7 +42,9 @@ jobs:
               s=p.read_text(errors="replace")
               print(name,"bytes",len(s),"globalThis",s.count("globalThis"),"arrow",s.count("=>"),"optional",s.count("?."),"nullish",s.count("??"))
           PY
-          npm install --no-save --ignore-scripts acorn@8.15.0 >/dev/null
+          ACORN_TARBALL="$(npm pack acorn@8.15.0 --silent)"
+          mkdir -p /tmp/acorn
+          tar -xzf "$ACORN_TARBALL" -C /tmp/acorn
           for version in 2.16.105 3.11.174; do
             echo "=== PDFJS VERSION $version ==="
             TARBALL="$(npm pack "pdfjs-dist@$version" --silent)"
@@ -51,7 +53,7 @@ jobs:
             ROOTPDF="/tmp/pdfjs-$version/package"
             find "$ROOTPDF" -maxdepth 4 -type f \( -name 'pdf.js' -o -name 'pdf.worker.js' -o -name 'pdf.min.js' -o -name 'pdf.worker.min.js' \) | sort | head -30
             node - "$ROOTPDF" <<'NODE'
-          const fs=require('fs'), path=require('path'), acorn=require('acorn');
+          const fs=require('fs'), path=require('path'), acorn=require('/tmp/acorn/package');
           const root=process.argv[2];
           for(const name of ['legacy/build/pdf.js','legacy/build/pdf.worker.js','legacy/build/pdf.min.js','legacy/build/pdf.worker.min.js']) {
             const p=path.join(root,name);
