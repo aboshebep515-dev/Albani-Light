@@ -43,6 +43,40 @@ jobs:
           source=source[:start]+new+source[end:]
           tts.write_text(source)
           print("Patched TTS sentence splitting without lookbehind; punctuation retained.")
+          bz=pathlib.Path("scripts/build_zips.py")
+          bsrc=bz.read_text()
+          old = """    if os.path.exists(public_index_path):
+          shutil.copy(public_index_path, os.path.join(android_pub, "index.html"))
+          """
+          new = """    if os.path.exists(public_index_path):
+          shutil.copy(public_index_path, os.path.join(android_pub, "index.html"))
+          # Copy every local script/style resource referenced by the HTML, including Vite legacy polyfills and data-src entry chunks.
+          with open(public_index_path, "r", encoding="utf-8") as index_file:
+              html = index_file.read()
+          for tag in re.findall(r'<(?:script|link)\\\\b[^>]*>', html, flags=re.IGNORECASE):
+              for attr in ("src", "data-src", "href"):
+                  match = re.search(r'\\\\b' + attr + r'=["\\\\']([^"\\\\']+)["\\\\']', tag, flags=re.IGNORECASE)
+                  if not match:
+                      continue
+                  ref = match.group(1).split("?", 1)[0].split("#", 1)[0]
+                  if not ref or ref.startswith(("http:", "https:", "//", "data:", "#")):
+                      continue
+                  rel = ref.lstrip("./")
+                  parts = pathlib.PurePosixPath(rel).parts
+                  if not rel or ".." in parts:
+                      continue
+                  src = os.path.join(os.path.dirname(public_index_path), rel)
+                  dst = os.path.join(android_pub, rel)
+                  if os.path.isfile(src):
+                      os.makedirs(os.path.dirname(dst), exist_ok=True)
+                      shutil.copy2(src, dst)
+                      print("ANDROID_WEB_ASSET_COPIED", rel, os.path.getsize(dst))
+          """
+          if old not in bsrc:
+              raise SystemExit("Expected Android index-copy block not found; refusing blind packaging edit")
+          bsrc=bsrc.replace(old,new,1)
+          bz.write_text(bsrc)
+          print("Added temporary Android copy for referenced local HTML assets.")
           p=pathlib.Path("package.json"); d=json.loads(p.read_text())
           d.get("dependencies",{}).pop("@tailwindcss/vite",None)
           d.setdefault("devDependencies",{})["tailwindcss"]="3.4.19"
