@@ -50,6 +50,19 @@ jobs:
           data=base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8B/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9k=")
           pathlib.Path("src/assets/logo.jpg").write_bytes(data)
           PY
+          echo "=== UNSUPPORTED REGEX SOURCE SCAN ==="
+          python3 - <<'PY'
+          import pathlib
+          slash=chr(92)
+          needles=["(?<=","(?<!","(?<",slash+"p{",slash+"k<"]
+          for p in pathlib.Path("src").rglob("*"):
+              if p.suffix not in (".ts",".tsx",".js",".jsx"): continue
+              try: lines=p.read_text(errors="replace").splitlines()
+              except Exception: continue
+              for n,line in enumerate(lines,1):
+                  if any(x in line for x in needles):
+                      print(f"{p}:{n}:{line.strip()[:500]}")
+          PY
           npm install --no-audit --no-fund --legacy-peer-deps
           npx vite build
           echo "=== GENERATED LEGACY BUNDLE MARKERS ==="
