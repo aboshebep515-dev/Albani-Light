@@ -1,0 +1,33 @@
+name: Inspect legacy TTS sentence splitting
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/tts-legacy-regex-context.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Print TTS sentence split implementation and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
+          cd "$ROOT"
+          python3 - <<'PY'
+          import pathlib
+          for name in ["src/services/ttsService.ts"]:
+              p=pathlib.Path(name); lines=p.read_text(errors="replace").splitlines()
+              for a,b in [(345,410)]:
+                  for n in range(a,min(b,len(lines))+1): print(f"{n}: {lines[n-1]}")
+          PY
+          echo "=== RELATED TESTS ==="
+          grep -RIn --exclude-dir=node_modules --exclude-dir=dist -E 'splitSentences|ttsService|sentence' src tests 2>/dev/null | head -100 || true
