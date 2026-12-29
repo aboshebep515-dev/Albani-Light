@@ -1,0 +1,41 @@
+name: Locate legacy-incompatible regular expressions
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/find-legacy-regex.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  locate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and locate unsupported regex constructs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
+          cd "$ROOT"
+          echo "=== LOOKBEHIND / NAMED GROUP / UNICODE PROPERTY SEARCH ==="
+          rg -n --hidden --glob '!node_modules/**' --glob '!dist/**' --glob '!android/**' --glob '!*.map' '\(\?<([=!])|\(\?<([A-Za-z_$][A-Za-z0-9_$]*)>|\\p\{|\\k<' . || true
+          echo "=== ALL LOOKBEHIND-STYLE REGEX CONTEXT ==="
+          python3 - <<'PY'
+          import pathlib,re
+          pats=[re.compile(r'\(\?<='),re.compile(r'\(\?<!')]
+          for p in pathlib.Path('.').rglob('*'):
+              if not p.is_file() or any(x in p.parts for x in ('node_modules','.git','dist','android')): continue
+              if p.suffix.lower() not in ('.ts','.tsx','.js','.jsx','.mjs','.cjs','.json','.html','.css'): continue
+              try: lines=p.read_text(errors='replace').splitlines()
+              except Exception: continue
+              for n,line in enumerate(lines,1):
+                  if any(q.search(line) for q in pats):
+                      print(f'{p}:{n}:{line[:500]}')
+          PY
+          echo "=== REACT / TOOLCHAIN VERSIONS ==="
+          node -e "const p=require('./package.json'); console.log({react:p.dependencies?.react,reactDom:p.dependencies?.['react-dom'],vite:p.devDependencies?.vite,tailwind:p.devDependencies?.tailwindcss||p.dependencies?.tailwindcss})"
