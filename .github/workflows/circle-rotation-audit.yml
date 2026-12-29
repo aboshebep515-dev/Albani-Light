@@ -56,3 +56,5 @@ jobs:
           PY
 
 # Read-only audit: inspect wheel rotation and animation behavior; no application files are modified.
+
+# Include exact wheel handler and motion markup in the audit output.
