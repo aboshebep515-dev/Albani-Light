@@ -1,0 +1,51 @@
+name: WebView and frontend compatibility review (read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+      - name: Extract frontend compatibility evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(find /tmp/albani-src -type f -name package.json -printf '%h\n' | head -1)"
+          OUT="$RUNNER_TEMP/frontend-review"
+          mkdir -p "$OUT"
+          for f in src/index.css public/sw.js vite.config.ts package.json tsconfig.json src/main.tsx src/services/microphoneService.ts src/services/audioStorage.ts src/services/pdfReaderService.ts src/services/ttsService.ts src/services/notificationService.ts src/App.tsx; do
+            if [ -f "$ROOT/$f" ]; then
+              mkdir -p "$OUT/$(dirname "$f")"
+              cp "$ROOT/$f" "$OUT/$f"
+            fi
+          done
+          {
+            echo "=== CSS compatibility features ==="
+            rg -n --glob '*.css' '(@import|@theme|@property|color-mix|oklch|lab\(|lch\(|backdrop-filter|mask-|:has\(|:where\(|:is\(|\bcontainer\b|text-wrap|field-sizing|starting-style|@layer|@supports)' "$ROOT/src" "$ROOT/public" || true
+            echo
+            echo "=== JS/TS modern APIs and unguarded browser feature references ==="
+            rg -n --glob '*.{ts,tsx,js,jsx}' 'navigator\.serviceWorker|navigator\.storage|navigator\.mediaDevices|SpeechRecognition|webkitSpeechRecognition|ReadableStream|TransformStream|CompressionStream|DecompressionStream|structuredClone|Promise\.allSettled|\.at\(|replaceAll\(|Object\.hasOwn|crypto\.randomUUID|requestIdleCallback|ResizeObserver|IntersectionObserver|OffscreenCanvas|createImageBitmap|showOpenFilePicker|AudioContext|speechSynthesis|indexedDB|AbortController|URLSearchParams|fetch\(' "$ROOT/src" "$ROOT/public" || true
+            echo
+            echo "=== React/Vite/Tailwind versions and build settings ==="
+            node -e "const p=require('$ROOT/package.json'); console.log(JSON.stringify({dependencies:p.dependencies,devDependencies:p.devDependencies,scripts:p.scripts},null,2))"
+            echo
+            sed -n '1,240p' "$ROOT/vite.config.ts"
+            echo
+            sed -n '1,220p' "$ROOT/tsconfig.json"
+          } > "$OUT/frontend-compatibility-markers.txt"
+      - name: Upload frontend review
+        uses: actions/upload-artifact@v4
+        with:
+          name: albani-light-frontend-review
+          path: ${{ runner.temp }}/frontend-review/
+          if-no-files-found: error
+          retention-days: 7
