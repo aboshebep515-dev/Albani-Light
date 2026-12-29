@@ -1,0 +1,34 @@
+name: Frontend source compatibility snapshot
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/frontend-source-snapshot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract archive and print frontend configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
+          echo "=== PROJECT ROOT === $ROOT"
+          echo "=== PACKAGE JSON ==="
+          cat "$ROOT/package.json"
+          echo "=== VITE CONFIG ==="
+          cat "$ROOT/vite.config.ts"
+          echo "=== INDEX CSS ==="
+          cat "$ROOT/src/index.css"
+          echo "=== POSTCSS / TAILWIND CONFIG FILES ==="
+          find "$ROOT" -maxdepth 3 -type f \( -iname '*tailwind*' -o -iname '*postcss*' -o -iname '*browserslist*' \) -not -path '*/node_modules/*' -print -exec cat {} \;
+          echo "=== V4-ONLY OR MODERN CSS UTILITIES IN SOURCE ==="
+          rg -n --glob '*.tsx' --glob '*.jsx' --glob '*.css' 'bg-linear-|text-shadow|mask-|backdrop-blur|\[[^]]*\]|@theme|@import "tailwindcss"' "$ROOT/src" | head -250 || true
