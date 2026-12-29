@@ -59,7 +59,7 @@ jobs:
           python3 - "$PROJECT_ROOT/dist" <<'PY'
           import pathlib,re,sys
           root=pathlib.Path(sys.argv[1])
-          pats=[("oklch",r"oklch\\("),("color-mix",r"color-mix\\("),("lab",r"\\blab\\("),("lch",r"\\blch\\("),("var",r"var\\(--"),("modern selectors",r":has\\("),("nesting",r"(?m)^\\s*&")]
+          pats=[("oklch",r"oklch\("),("color-mix",r"color-mix\("),("lab",r"\blab\("),("lch",r"\blch\("),("var",r"var\(--"),("modern selectors",r":has\("),("nesting",r"(?m)^\s*&")]
           for f in list(root.rglob("*.css"))+list(root.rglob("*.html")):
               s=f.read_text(errors="replace")
               print(f"FILE {f.relative_to(root)} bytes={len(s)}")
