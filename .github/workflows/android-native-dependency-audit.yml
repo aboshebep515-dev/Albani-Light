@@ -24,13 +24,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - name: Resolve Android dependencies and merged manifest only
         shell: bash
         run: |
           set -euo pipefail
           cd /tmp/albani-src/android
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
           chmod +x ./gradlew
           echo "=== DEBUG RUNTIME DEPENDENCY GRAPH ==="
           ./gradlew :app:dependencies --configuration debugRuntimeClasspath --no-daemon --console=plain > /tmp/deps.txt
