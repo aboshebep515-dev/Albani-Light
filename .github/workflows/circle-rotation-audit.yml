@@ -48,3 +48,5 @@ jobs:
             print(f'{path}:{line}: {text}')
           if not hits: print('No explicit rotation or animation patterns found in extracted source.')
           PY
+
+# Read-only audit: inspect wheel rotation and animation behavior; no application files are modified.
