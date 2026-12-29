@@ -56,7 +56,21 @@ jobs:
           PY
           echo "=== INSTALL AND BUILD ==="
           npm install --no-audit --no-fund --legacy-peer-deps
-          npx vite build
+          npm run build
+          echo "=== ALIGN ANDROID PUBLIC ASSETS WITH THE BUILT WEB OUTPUT ==="
+          mkdir -p android/app/src/main/assets/public
+          rsync -a --delete dist/ android/app/src/main/assets/public/
+          python3 - <<'PY'
+          import pathlib,re,sys
+          root=pathlib.Path("android/app/src/main/assets/public")
+          html=(root/"index.html").read_text(errors="replace")
+          refs=re.findall(r'(?:src|href)="(\\./[^"#?]+)"',html)
+          missing=[x for x in refs if not (root/x[2:]).exists()]
+          print("ANDROID INDEX REFERENCES",len(refs),"MISSING",len(missing))
+          for x in missing: print("MISSING",x)
+          if missing: sys.exit(1)
+          print("ANDROID PUBLIC INDEX AND ALL LOCAL REFERENCES MATCH BUILT DIST")
+          PY
           echo "=== GENERATED CSS LEGACY FEATURE AUDIT ==="
           python3 - <<'PY'
           import pathlib,re
