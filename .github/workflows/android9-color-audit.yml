@@ -50,6 +50,25 @@ jobs:
                               print(f"{j+1}: {lines[j]}")
                               shown.add(j)
           print("\n=== COMPATIBILITY MARKERS ===")
+          print("\\n=== SOURCE COLOR CLASS USAGE (TSX/JSX/HTML) ===")
+          source_files = []
+          for folder in ("src", "public"):
+              base = root / folder
+              if base.exists():
+                  source_files += [x for x in base.rglob("*") if x.is_file() and x.suffix.lower() in (".tsx", ".jsx", ".ts", ".js", ".html")]
+          color_pat = re.compile(r"(?:text|bg|border|ring|from|via|to|fill|stroke)-(?:yellow|amber|gold|white|slate|gray|stone|zinc|neutral|\\[#[0-9a-fA-F]{3,8}\\]|\\[rgb|\\[oklch)", re.I)
+          keyword_pat = re.compile(r"(gold|yellow|amber|#D4AF37|#E5C158|#C59B27|text-white|bg-white)", re.I)
+          for f in source_files:
+              lines = f.read_text(errors="replace").splitlines()
+              hits = [i for i,s in enumerate(lines) if color_pat.search(s) or keyword_pat.search(s)]
+              if hits:
+                  print("\\n---", f.relative_to(root), "---")
+                  shown=set()
+                  for i in hits:
+                      for j in range(max(0,i-1), min(len(lines),i+2)):
+                          if j not in shown:
+                              print(f"{j+1}: {lines[j][:400]}")
+                              shown.add(j)
           js_files = list(root.glob("src/**/*.ts")) + list(root.glob("src/**/*.tsx")) + list(root.glob("src/**/*.js")) + list(root.glob("src/**/*.jsx"))
           js_pat = re.compile(r"navigator\.(?:serviceWorker|storage|mediaDevices)|ReadableStream|\.getReader\(|Promise\.allSettled|\.at\(|replaceAll\(|Object\.hasOwn|randomUUID|ResizeObserver|IntersectionObserver", re.I)
           for f in js_files:
