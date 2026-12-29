@@ -79,7 +79,6 @@ jobs:
           d.setdefault("devDependencies",{})["@vitejs/plugin-legacy"]="6.1.1"
           d.setdefault("dependencies",{})["abortcontroller-polyfill"]="^1.7.8"
           d.setdefault("dependencies",{})["whatwg-fetch"]="^3.6.20"
-          d.setdefault("devDependencies",{})["@types/whatwg-fetch"]="^0.0.38"
           p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n")
           v=pathlib.Path("vite.config.ts"); s=v.read_text()
           s=s.replace("import tailwindcss from '@tailwindcss/vite';\n","")
@@ -91,7 +90,7 @@ jobs:
           pathlib.Path("postcss.config.cjs").write_text("module.exports = { plugins: { tailwindcss: { content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'] }, 'postcss-css-variables': { preserve: false }, autoprefixer: {} } };\n")
           main=pathlib.Path("src/main.tsx")
           main.write_text("import 'abortcontroller-polyfill/dist/abortcontroller-polyfill-only';\nimport 'whatwg-fetch';\n"+main.read_text())
-          pathlib.Path("src/legacy-polyfills.d.ts").write_text("declare module 'abortcontroller-polyfill/dist/abortcontroller-polyfill-only';\n")
+          pathlib.Path("src/legacy-polyfills.d.ts").write_text("declare module 'abortcontroller-polyfill/dist/abortcontroller-polyfill-only';\ndeclare module 'whatwg-fetch';\n")
           print("Added temporary fetch and AbortController polyfills to the isolated build only.")
           print("Only disposable runner copy changed; archive/repository source untouched.")
           PY
