@@ -40,6 +40,19 @@ jobs:
           echo "=== ARCHIVE SIZE ==="
           du -sh /tmp/albani-extracted
           find /tmp/albani-extracted -type f | wc -l
+      - name: Package extracted source snapshot for controlled edits
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(dirname "$(find /tmp/albani-extracted -type f -name package.json | head -1)")"
+          test -n "$ROOT"
+          test -f "$ROOT/src/CircularHomeNav.tsx"
+          mkdir -p /tmp/albani-diagnostic
+          tar -czf /tmp/albani-diagnostic/albani-source-snapshot.tar.gz -C "$ROOT" --exclude=node_modules --exclude=dist --exclude=.git .
+          echo "SOURCE_ROOT=$ROOT"
+          echo "SOURCE_FILES=$(find "$ROOT" -type f -not -path '*/node_modules/*' | wc -l)"
+          sha256sum /tmp/albani-diagnostic/albani-source-snapshot.tar.gz
       - name: Save diagnostic inventory
         if: always()
         run: |
