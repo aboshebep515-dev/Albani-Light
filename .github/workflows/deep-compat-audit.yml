@@ -58,7 +58,7 @@ jobs:
             echo
             echo "=== Browser/Web API usage (counts) ==="
             for term in 'navigator.mediaDevices' 'getUserMedia' 'speechSynthesis' 'SpeechRecognition' 'localStorage' 'sessionStorage' 'indexedDB' 'crypto.subtle' 'fetch(' 'new Blob' 'FileReader' 'Notification' 'serviceWorker' 'AudioContext' 'requestIdleCallback' 'IntersectionObserver' 'ResizeObserver' 'matchMedia' 'WebSocket' 'navigator.share' 'navigator.clipboard'; do
-              count=$(rg -l -F --glob '*.{ts,tsx,js,jsx}' "$term" "$ROOT" 2>/dev/null | wc -l)
+              count=$( (rg -l -F --glob '*.{ts,tsx,js,jsx}' "$term" "$ROOT" 2>/dev/null || true) | wc -l )
               printf '%-28s %s files\n' "$term" "$count"
             done
             echo
