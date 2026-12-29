@@ -59,6 +59,8 @@ jobs:
           for label,pat in [("nomodule",r"nomodule"),("SystemJS",r"systemjs"),("legacy chunk",r"legacy"),("modulepreload",r"modulepreload"),("oklch",r"oklch\("),("color-mix",r"color-mix\("),("CSS vars",r"var\(--")]:
               print(label, len(re.findall(pat,s,re.I)))
           print("HTML bytes",len(s))
+          print("SCRIPT TAGS")
+          for tag in re.findall(r"<script[^>]*>",s,re.I): print(tag[:500])
           for f in pathlib.Path("dist").glob("*legacy*.js"):
               x=f.read_text(errors="replace")
               print("LEGACY FILE",f.name,"bytes",len(x))
@@ -80,9 +82,5 @@ jobs:
             }
           }
           NODE
-
-          print("SCRIPT TAGS")
-          for x in re.findall(r"<script[^>]*>",s,re.I): print(x[:500])
-          PY
           echo "=== TYPESCRIPT CHECK ==="
           npx tsc --noEmit
