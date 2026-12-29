@@ -29,24 +29,31 @@ jobs:
           else
             npm install --no-audit --no-fund --legacy-peer-deps
           fi
-          echo "=== LOGO ASSET DIAGNOSTIC ==="
-          grep -n "logo.jpg" src/components/CircularHomeNav.tsx || true
-          find src -type f | grep -Ei '(^|/)assets?/|logo' | head -100 || true
+          echo "=== TEMPORARY PLACEHOLDER FOR CSS-ONLY AUDIT ==="
+          mkdir -p src/assets
+          python3 - <<'PY'
+          import base64, pathlib
+          # 1x1 JPEG used only in this disposable runner workspace so Vite can reach CSS output.
+          data=base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8B/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9k=")
+          pathlib.Path("src/assets/logo.jpg").write_bytes(data)
+          print("Created temporary src/assets/logo.jpg for build diagnostics only.")
+          PY
           echo "=== BUILD ==="
           npm run build
           echo "=== GENERATED CSS COLOR SYNTAX ==="
           python3 - "$ROOT/dist" <<'PY'
           import pathlib, re, sys
           root=pathlib.Path(sys.argv[1])
-          files=list(root.rglob("*.css"))
-          print("CSS_FILES:", len(files))
+          files=list(root.rglob("*.css")) + list(root.rglob("*.html"))
+          print("CSS_AND_HTML_FILES:", len(files))
+          patterns=(r"oklch\\(", r"color-mix\\(", r"--color-amber-[^:]+:", r"\\.text-amber-200[^}]*}", r"\\.border-amber-400[^}]*}")
           for f in files:
               s=f.read_text(errors="replace")
               print(f"FILE: {f.relative_to(root)} bytes={len(s)}")
-              for pat in (r"oklch\\(", r"color-mix\\(", r"--color-amber-[^:]+:", r"\\.text-amber-200[^}]*}", r"\\.border-amber-400[^}]*}"):
+              for pat in patterns:
                   hits=list(re.finditer(pat,s,re.I))
                   print(f"  {pat}: {len(hits)} matches")
-                  for m in hits[:3]: print("   ",s[max(0,m.start()-100):min(len(s),m.end()+180)])
+                  for m in hits[:2]: print("   ",s[max(0,m.start()-100):min(len(s),m.end()+180)])
           PY
       - name: Inspect exact color definitions and compatibility
         shell: bash
