@@ -24,8 +24,11 @@ jobs:
           set -euo pipefail
           ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
           cd "$ROOT"
-          test -f package-lock.json
-          npm ci --no-audit --no-fund
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
           npm run build
           echo "=== GENERATED CSS COLOR SYNTAX ==="
           python3 - "$ROOT/dist" <<'PY'
