@@ -1,0 +1,65 @@
+name: Inspect legacy fetch, abort, and PDF runtime requirements
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/webview-api-runtime-detail.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect exact source paths and static PDF.js runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
+          cd "$ROOT"
+          python3 - <<'PY'
+          import pathlib,json
+          p=pathlib.Path("package.json")
+          d=json.loads(p.read_text())
+          print("PDFJS DEPENDENCY",d.get("dependencies",{}).get("pdfjs-dist"),d.get("devDependencies",{}).get("pdfjs-dist"))
+          checks={
+            "src/services/pdfReaderService.ts":[(270,340)],
+            "src/services/audioStorage.ts":[(875,945)],
+            "src/components/OfficialPdfReader.tsx":[(1,75),(450,505)],
+            "src/components/BooksView.tsx":[(220,245)],
+            "src/main.tsx":[(1,35)],
+          }
+          for name,ranges in checks.items():
+              f=pathlib.Path(name)
+              if not f.exists(): continue
+              lines=f.read_text(errors="replace").splitlines()
+              print("\n=== "+name+" ===")
+              for a,b in ranges:
+                  print(f"--- {a}-{b} ---")
+                  for n in range(a,min(b,len(lines))+1): print(f"{n}: {lines[n-1]}")
+          for name in ["public/pdfjs/pdf.min.js","public/pdfjs/pdf.worker.min.js"]:
+              f=pathlib.Path(name)
+              if not f.exists(): continue
+              s=f.read_text(errors="replace")
+              print("\n=== STATIC",name,"bytes",len(s),"===")
+              for token in ["globalThis","=>","async function","const ","let ","class ","?.","??","ReadableStream","getReader","Promise.allSettled","replaceAll","randomUUID","structuredClone","OffscreenCanvas"]:
+                  print(token,s.count(token))
+              print("START",s[:900])
+          PY
+          echo "=== FETCH AND ABORT CONTROLLER CALL SITES ==="
+          python3 - <<'PY'
+          import pathlib,re
+          skip={".git","node_modules","dist","dist_public","build","build-outputs",".gradle"}
+          for p in pathlib.Path("src").rglob("*"):
+              if not p.is_file() or p.suffix.lower() not in (".ts",".tsx",".js",".jsx"): continue
+              lines=p.read_text(errors="replace").splitlines()
+              for i,line in enumerate(lines):
+                  if re.search(r"new AbortController|\bfetch\s*\(",line):
+                      print(f"\n=== {p}:{i+1} ===")
+                      for n in range(max(0,i-2),min(len(lines),i+4)): print(f"{n+1}: {lines[n]}")
+          PY
