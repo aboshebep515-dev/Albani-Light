@@ -80,7 +80,7 @@ jobs:
                       print(f"{p}:{n}:{line.strip()[:500]}")
           PY
           npm install --no-audit --no-fund --legacy-peer-deps
-          npx vite build
+          npm run build
           echo "=== GENERATED LEGACY BUNDLE MARKERS ==="
           python3 - <<'PY'
           import pathlib,re
@@ -95,6 +95,24 @@ jobs:
               print("LEGACY FILE",f.name,"bytes",len(x))
               for label,token in [("System.register","System.register"),("arrow","=>"),("optional chaining","?."),("nullish","??"),("class token","class "),("const token","const "),("let token","let ")]:
                   print(" ",label,x.count(token))
+          PY
+          echo "=== PACKAGING OUTPUT TREE ==="
+          find dist dist_public android/app/src/main/assets/public -maxdepth 2 -type f -printf '%p %s bytes\n' 2>/dev/null | head -180 || true
+          echo "=== ANDROID INDEX SCRIPT REFERENCES ==="
+          python3 - <<'PY'
+          import pathlib,re
+          for name in ["dist/index.html","dist_public/index.html","android/app/src/main/assets/public/index.html"]:
+              p=pathlib.Path(name)
+              if not p.exists(): continue
+              s=p.read_text(errors="replace")
+              print("FILE",name,"bytes",len(s))
+              for tag in re.findall(r"<script[^>]*>",s,re.I):
+                  if "src=" in tag or "data-src=" in tag or "nomodule" in tag: print(tag[:500])
+          css=pathlib.Path("dist/index.html").read_text(errors="replace")
+          for pat in [r"--[a-zA-Z0-9_-]+\s*:",r"var\(--[a-zA-Z0-9_-]+"]:
+              matches=list(re.finditer(pat,css))
+              print("CSS VAR PATTERN",pat,"count",len(matches))
+              for m in matches[:8]: print(css[max(0,m.start()-100):m.end()+180].replace("\n"," ")[:300])
           PY
           echo "=== STRICT ES5 PARSE OF LEGACY CHUNKS ==="
           node - <<'NODE'
