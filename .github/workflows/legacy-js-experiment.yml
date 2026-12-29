@@ -36,7 +36,7 @@ jobs:
           new = r"""      const sentenceParts = para.split(/([.!؟؛:\n])\s+/);
                 const sentences: string[] = [];
                 for (let i = 0; i < sentenceParts.length; i += 2) {
-                  const sentence = String(sentenceParts[i] || '') + String(sentenceParts[i + 1] || '');
+                  const sentence = (String(sentenceParts[i] || '') + String(sentenceParts[i + 1] || '')).trim();
                   if (sentence) sentences.push(sentence);
                 }
           """
