@@ -88,3 +88,18 @@ jobs:
                               for j in range(max(0,i-2),min(len(lines),i+3)):
                                   if j not in shown: print(f'{j+1}: {lines[j][:300]}'); shown.add(j)
           PY
+
+      - name: Validate API 21 manifest merge and Kotlin compilation only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/albani-src/android
+          cp variables.gradle /tmp/variables.gradle.original
+          sed -i "s/minSdkVersion = 22/minSdkVersion = 21/" variables.gradle
+          echo "=== TEMPORARY API 21 MANIFEST MERGE (NO APK) ==="
+          ./gradlew :app:processDebugMainManifest --no-daemon --console=plain
+          grep -n -A2 -B1 'uses-sdk' app/build/intermediates/merged_manifest/debug/AndroidManifest.xml
+          echo "=== TEMPORARY API 21 KOTLIN COMPILE ONLY (NO APK) ==="
+          ./gradlew :app:compileDebugKotlin --no-daemon --console=plain
+          cp /tmp/variables.gradle.original variables.gradle
+          echo "API 21 validation task completed; source archive and repository remain unchanged."
