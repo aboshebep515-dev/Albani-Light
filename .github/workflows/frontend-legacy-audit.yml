@@ -1,0 +1,72 @@
+name: Frontend legacy browser and CSS compatibility audit
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/frontend-legacy-audit.yml'
+      - 'الالباني (4).001'
+      - 'الالباني (4).002'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frontend-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
+          echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
+          echo "=== ROOT CONTENTS ==="
+          find "$ROOT" -maxdepth 2 -type f | sed "s#$ROOT/##" | head -100
+      - name: Inspect browser targets and frontend dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_ROOT"
+          echo "=== PACKAGE JSON ==="
+          cat package.json
+          echo "=== VITE CONFIG ==="
+          sed -n '1,260p' vite.config.ts || true
+          echo "=== BROWSERSLIST AND BABEL CONFIG ==="
+          find . -maxdepth 3 -type f \( -iname '*browserslist*' -o -name '.browserslistrc' -o -name 'babel.config.*' -o -name '.babelrc*' \) -not -path '*/node_modules/*' -print -exec cat {} \;
+          echo "=== CSS ENTRY FILES ==="
+          find src public -type f -name '*.css' -print 2>/dev/null || true
+          echo "=== REACT AND MODERN API USAGE ==="
+          rg -n --glob '!node_modules/**' --glob '!dist/**' 'useSyncExternalStore|useInsertionEffect|startTransition|useId\(|navigator\\.(storage|mediaDevices|serviceWorker)|ReadableStream|Promise\\.allSettled|\\.at\\(|replaceAll\\(|Object\\.hasOwn|randomUUID|ResizeObserver|IntersectionObserver' src || true
+      - name: Build web bundle for generated CSS inspection
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_ROOT"
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund --legacy-peer-deps; fi
+          mkdir -p src/assets
+          python3 - <<'PY'
+          import base64,pathlib
+          data=base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8B/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9k=")
+          pathlib.Path("src/assets/logo.jpg").write_bytes(data)
+          PY
+          npm run build
+          echo "=== CSS FEATURE COUNTS AND EXAMPLES ==="
+          python3 - "$PROJECT_ROOT/dist" <<'PY'
+          import pathlib,re,sys
+          root=pathlib.Path(sys.argv[1])
+          pats=[("oklch",r"oklch\\("),("color-mix",r"color-mix\\("),("lab",r"\\blab\\("),("lch",r"\\blch\\("),("var",r"var\\(--"),("modern selectors",r":has\\("),("nesting",r"(?m)^\\s*&")]
+          for f in list(root.rglob("*.css"))+list(root.rglob("*.html")):
+              s=f.read_text(errors="replace")
+              print(f"FILE {f.relative_to(root)} bytes={len(s)}")
+              for label,pat in pats:
+                  hits=list(re.finditer(pat,s,re.I))
+                  print(f"  {label}: {len(hits)}")
+                  if hits:
+                      m=hits[0]
+                      print("   SAMPLE:",s[max(0,m.start()-110):m.end()+220].replace("\\n"," ")[:420])
+          PY
