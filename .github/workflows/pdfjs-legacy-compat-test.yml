@@ -1,0 +1,65 @@
+name: Evaluate legacy PDF.js builds for Android 5 WebView
+on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/pdfjs-legacy-compat-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Extract app and compare PDF.js legacy distributions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "الالباني (4).001" "الالباني (4).002" > /tmp/albani.bin
+          mkdir -p /tmp/albani-src
+          7z x /tmp/albani.bin -o/tmp/albani-src -y >/dev/null
+          ROOT="$(dirname "$(find /tmp/albani-src -type f -name package.json | head -1)")"
+          cd "$ROOT"
+          echo "=== PDF LOADER IMPLEMENTATION ==="
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path("src/services/pdfReaderService.ts")
+          lines=p.read_text(errors="replace").splitlines()
+          for n,line in enumerate(lines,1):
+              if n<=180: print(f"{n}: {line}")
+          PY
+          echo "=== CURRENT STATIC PDF.JS MARKERS ==="
+          python3 - <<'PY'
+          import pathlib
+          for name in ["public/pdfjs/pdf.min.js","public/pdfjs/pdf.worker.min.js"]:
+              p=pathlib.Path(name)
+              if not p.exists(): continue
+              s=p.read_text(errors="replace")
+              print(name,"bytes",len(s),"globalThis",s.count("globalThis"),"arrow",s.count("=>"),"optional",s.count("?."),"nullish",s.count("??"))
+          PY
+          npm install --no-save --ignore-scripts acorn@8.15.0 >/dev/null
+          for version in 2.16.105 3.11.174; do
+            echo "=== PDFJS VERSION $version ==="
+            TARBALL="$(npm pack "pdfjs-dist@$version" --silent)"
+            mkdir -p "/tmp/pdfjs-$version"
+            tar -xzf "$TARBALL" -C "/tmp/pdfjs-$version"
+            ROOTPDF="/tmp/pdfjs-$version/package"
+            find "$ROOTPDF" -maxdepth 4 -type f \( -name 'pdf.js' -o -name 'pdf.worker.js' -o -name 'pdf.min.js' -o -name 'pdf.worker.min.js' \) | sort | head -30
+            node - "$ROOTPDF" <<'NODE'
+          const fs=require('fs'), path=require('path'), acorn=require('acorn');
+          const root=process.argv[2];
+          for(const name of ['legacy/build/pdf.js','legacy/build/pdf.worker.js','legacy/build/pdf.min.js','legacy/build/pdf.worker.min.js']) {
+            const p=path.join(root,name);
+            if(!fs.existsSync(p)) continue;
+            const s=fs.readFileSync(p,'utf8');
+            try { acorn.parse(s,{ecmaVersion:5,sourceType:'script'}); console.log('ES5 PASS',name,s.length); }
+            catch(e) { console.log('ES5 FAIL',name,e.message); }
+            console.log('MARKERS',name,'globalThis',s.includes('globalThis'),'arrow',s.includes('=>'),'optional',s.includes('?.'),'nullish',s.includes('??'));
+          }
+          NODE
+          done
