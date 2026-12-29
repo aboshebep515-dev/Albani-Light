@@ -54,6 +54,9 @@ jobs:
           data=base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/AP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAQUCf//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQMBAT8B/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9k=")
           pathlib.Path("src/assets/logo.jpg").write_bytes(data)
           PY
+          echo "=== ORIGINAL VITE CONFIG AND LEGACY PLUGIN DECLARATION ==="
+          sed -n '1,240p' vite.config.ts
+          node -e "const p=require('./package.json'); console.log(JSON.stringify({vite:p.devDependencies?.vite,legacy:p.devDependencies?.['@vitejs/plugin-legacy'],react:p.dependencies?.react,tailwind:p.devDependencies?.tailwindcss},null,2))"
           echo "=== INSTALL AND BUILD ==="
           npm install --no-audit --no-fund --legacy-peer-deps
           npm run build
