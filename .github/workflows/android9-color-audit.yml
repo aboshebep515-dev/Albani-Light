@@ -29,6 +29,10 @@ jobs:
           else
             npm install --no-audit --no-fund --legacy-peer-deps
           fi
+          echo "=== LOGO ASSET DIAGNOSTIC ==="
+          grep -n "logo.jpg" src/components/CircularHomeNav.tsx || true
+          find src -type f | grep -Ei '(^|/)assets?/|logo' | head -100 || true
+          echo "=== BUILD ==="
           npm run build
           echo "=== GENERATED CSS COLOR SYNTAX ==="
           python3 - "$ROOT/dist" <<'PY'
