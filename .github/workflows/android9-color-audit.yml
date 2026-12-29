@@ -3,6 +3,9 @@ on:
   push:
     branches:
       - fix/android9-colors-and-legacy-audit
+    paths:
+      - 'الالباني (4).001'
+      - 'الالباني (4).002'
   workflow_dispatch:
 permissions:
   contents: read
