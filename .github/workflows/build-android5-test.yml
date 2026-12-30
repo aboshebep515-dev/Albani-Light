@@ -1,6 +1,11 @@
 name: Build Android 5 compatibility test APK
 
 on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/build-android5-test.yml'
   workflow_dispatch:
 
 permissions:
