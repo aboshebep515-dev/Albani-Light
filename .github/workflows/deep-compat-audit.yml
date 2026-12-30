@@ -1,6 +1,11 @@
 name: Deep compatibility audit (read-only, no APK)
 
 on:
+  push:
+    branches:
+      - fix/android9-colors-and-legacy-audit
+    paths:
+      - '.github/workflows/deep-compat-audit.yml'
   workflow_dispatch:
 
 permissions:
