@@ -42,20 +42,31 @@ jobs:
           cp public/logo.png src/assets/logo.png
           python3 - <<'PY'
           from pathlib import Path
-          for name in ("src/components/Navbar.tsx", "src/components/CircularHomeNav.tsx"):
-              p = Path(name)
-              s = p.read_text(encoding="utf-8")
-              s = s.replace("../assets/logo.jpg", "../assets/logo.png")
-              p.write_text(s, encoding="utf-8")
+          root = Path("src")
+          changed = []
+          for p in root.rglob("*"):
+              if p.suffix not in {".ts", ".tsx", ".js", ".jsx"}:
+                  continue
+              source = p.read_text(encoding="utf-8")
+              updated = source.replace("../assets/logo.jpg", "../assets/logo.png")
+              if updated != source:
+                  p.write_text(updated, encoding="utf-8")
+                  changed.append(str(p))
+          print("LOGO_IMPORTS_UPDATED=" + ",".join(changed))
+          leftovers = []
+          for p in root.rglob("*"):
+              if p.suffix in {".ts", ".tsx", ".js", ".jsx"} and "../assets/logo.jpg" in p.read_text(encoding="utf-8"):
+                  leftovers.append(str(p))
+          if leftovers:
+              raise SystemExit("Unconverted logo imports: " + ",".join(leftovers))
           p = Path("android/variables.gradle")
-          s = p.read_text(encoding="utf-8")
-          if "minSdkVersion = 22" not in s:
+          source = p.read_text(encoding="utf-8")
+          if "minSdkVersion = 22" not in source:
               raise SystemExit("Unexpected minSdk baseline; refusing blind edit")
-          p.write_text(s.replace("minSdkVersion = 22", "minSdkVersion = 21"), encoding="utf-8")
+          p.write_text(source.replace("minSdkVersion = 22", "minSdkVersion = 21"), encoding="utf-8")
           PY
           grep -q 'minSdkVersion = 21' android/variables.gradle
-          grep -q "../assets/logo.png" src/components/Navbar.tsx
-          grep -q "../assets/logo.png" src/components/CircularHomeNav.tsx
+          grep -q 'minSdkVersion = 21' android/variables.gradle
 
       - name: Apply the approved cool palette
         shell: bash
