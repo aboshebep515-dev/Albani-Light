@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/android9-colors-and-legacy-audit
+      - fix/android5-webview45-compat
     paths:
       - '.github/workflows/build-android5-test.yml'
   workflow_dispatch:
@@ -85,6 +86,12 @@ jobs:
           print("ANDROID_5_PENDING_INTENT_GUARDS_APPLIED=2" if s.count("VERSION_CODES.M") >= 2 else "MISSING")
           PY
           )
+
+      - name: Patch web build for Android 5 WebView 45
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/.github/scripts/patch-android5-webview45.py" /tmp/albani-source
 
       - name: Apply the approved cool palette
         shell: bash
