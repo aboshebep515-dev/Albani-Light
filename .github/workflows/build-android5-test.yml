@@ -136,8 +136,8 @@ jobs:
           html = (root / "index.html").read_text(encoding="utf-8")
           if 'type="module"' in html or "type='module'" in html:
               raise SystemExit("Android HTML still contains a module script")
-          if "nomodule" not in html or "polyfills-legacy" not in html:
-              raise SystemExit("Legacy WebView entry/polyfill scripts are missing")
+          if "System.register" not in html or "System.import" not in html:
+              raise SystemExit("Inlined SystemJS legacy runtime or app entry is missing")
           script_tags = [part.split(">", 1)[0] for part in html.split("<script")[1:]]
           referenced = []
           for tag in script_tags:
