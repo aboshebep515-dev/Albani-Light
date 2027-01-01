@@ -142,11 +142,10 @@ jobs:
           script_tags = [part.split(">", 1)[0] for part in html.split("<script")[1:]]
           referenced = []
           for tag in script_tags:
-              for attr in ('src="./', 'data-src="./'):
-                  if attr in tag:
-                      name = tag.split(attr, 1)[1].split('"', 1)[0]
-                      if name.endswith(".js"):
-                          referenced.append(name)
+              # Match a real src attribute only; data-src is inert metadata retained by singlefile.
+              match = re.search(r'(?<![\\w-])src="./([^"]+\\.js)"', tag)
+              if match:
+                  referenced.append(match.group(1))
           missing = [name for name in referenced if not (root / name).is_file()]
           if missing:
               raise SystemExit("Missing Android JavaScript assets: " + ", ".join(missing))
