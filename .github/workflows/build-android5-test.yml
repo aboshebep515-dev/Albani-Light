@@ -161,7 +161,7 @@ jobs:
           const fs = require('fs');
           const acorn = require('acorn');
           const html = fs.readFileSync('android/app/src/main/assets/public/index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+          const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)]
             .map(match => match[1])
             .filter(body => body.trim().length > 1000);
           if (!scripts.length) throw new Error('Inlined legacy application script is missing');
