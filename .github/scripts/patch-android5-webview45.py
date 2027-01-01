@@ -13,7 +13,7 @@ deps.pop("@tailwindcss/vite", None)
 deps["tailwindcss"] = "3.4.17"
 dev.pop("tailwindcss", None)
 dev["@vitejs/plugin-legacy"] = "6.1.1"
-dev["postcss-custom-properties"] = "14.0.6"
+dev["postcss-css-variables"] = "0.19.0"
 pkg["dependencies"] = dict(sorted(deps.items()))
 pkg["devDependencies"] = dict(sorted(dev.items()))
 pkg_path.write_text(json.dumps(pkg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -75,7 +75,7 @@ css_path.write_text(css.replace(old, "@tailwind base;\n@tailwind components;\n@t
 (root / "postcss.config.cjs").write_text("""module.exports = {
   plugins: {
     tailwindcss: {},
-    'postcss-custom-properties': { preserve: false },
+    'postcss-css-variables': { preserve: false },
     autoprefixer: { overrideBrowserslist: ['Chrome 45'] },
   },
 };
