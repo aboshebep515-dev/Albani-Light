@@ -7,6 +7,7 @@ on:
       - fix/android5-webview45-compat
     paths:
       - '.github/workflows/build-android5-test.yml'
+      - '.github/scripts/patch-android5-webview45.py'
   workflow_dispatch:
 
 permissions:
