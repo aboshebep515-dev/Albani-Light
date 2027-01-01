@@ -45,6 +45,7 @@ export default defineConfig(() => ({
       targets: ['Chrome >= 45'],
       polyfills: true,
       renderLegacyChunks: true,
+      renderModernChunks: false,
     }),
     viteSingleFile({ useRecommendedBuildConfig: true, removeViteModuleLoader: true }),
   ],
@@ -80,6 +81,21 @@ css_path.write_text(css.replace(old, "@tailwind base;\n@tailwind components;\n@t
   },
 };
 """, encoding="utf-8")
+
+build_script = root / "scripts/build_zips.py"
+build_source = build_script.read_text(encoding="utf-8")
+copy_index = '    if os.path.exists(public_index_path):\n        shutil.copy(public_index_path, os.path.join(android_pub, "index.html"))\n'
+copy_with_js = copy_index + '''        # Keep the Vite legacy polyfill and app chunks beside index.html for WebView 45.
+        public_dir = os.path.dirname(public_index_path)
+        for filename in os.listdir(public_dir):
+            source_file = os.path.join(public_dir, filename)
+            if filename.endswith(".js") and os.path.isfile(source_file):
+                shutil.copy(source_file, os.path.join(android_pub, filename))
+                print(f"Synced Android legacy JavaScript asset: {filename}")
+'''
+if build_source.count(copy_index) != 1:
+    raise SystemExit("Could not uniquely locate Android index sync block")
+build_script.write_text(build_source.replace(copy_index, copy_with_js, 1), encoding="utf-8")
 
 if "@tailwindcss/vite" in (root / "vite.config.ts").read_text(encoding="utf-8"):
     raise SystemExit("Tailwind v4 Vite plugin reference remains")
