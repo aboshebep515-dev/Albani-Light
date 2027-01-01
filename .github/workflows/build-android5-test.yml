@@ -129,6 +129,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/build_zips.py --android-assets-only
+          # vite-plugin-singlefile may retain legacy chunk references; ship every generated JS file.
+          find dist_public -maxdepth 1 -type f -name '*.js' -exec cp -f {} android/app/src/main/assets/public/ ;
+          echo "ANDROID_JS_ASSETS=$(find android/app/src/main/assets/public -maxdepth 1 -type f -name '*.js' | wc -l)"
           python3 - <<'PY'
           from pathlib import Path
           import re
