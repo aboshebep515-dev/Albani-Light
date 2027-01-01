@@ -133,19 +133,22 @@ jobs:
           import re
           root = Path("android/app/src/main/assets/public")
           html = (root / "index.html").read_text(encoding="utf-8")
-          if re.search(r'<script\\b[^>]*type=["\\']module', html, re.I):
+          if 'type="module"' in html or "type='module'" in html:
               raise SystemExit("Android HTML still contains a module script")
           if "nomodule" not in html or "polyfills-legacy" not in html:
               raise SystemExit("Legacy WebView entry/polyfill scripts are missing")
-          script_tags = re.findall(r'<script\\b[^>]*>', html, re.I)
+          script_tags = [part.split(">", 1)[0] for part in html.split("<script")[1:]]
           referenced = []
           for tag in script_tags:
-              for rel in re.findall(r'(?:src|data-src)=["\\'](\\./[^"\\']+\\.js)', tag, re.I):
-                  referenced.append(rel[2:])
+              for attr in ('src="./', 'data-src="./'):
+                  if attr in tag:
+                      name = tag.split(attr, 1)[1].split('"', 1)[0]
+                      if name.endswith(".js"):
+                          referenced.append(name)
           missing = [name for name in referenced if not (root / name).is_file()]
           if missing:
               raise SystemExit("Missing Android JavaScript assets: " + ", ".join(missing))
-          css = "\\n".join(re.findall(r'<style[^>]*>(.*?)</style>', html, re.I | re.S))
+          css = "\n".join(re.findall(r'<style[^>]*>(.*?)</style>', html, re.I | re.S))
           for token in ("var(--", "@layer", "@property", "color-mix("):
               if token in css:
                   raise SystemExit(f"Unsupported legacy CSS remains: {token}")
