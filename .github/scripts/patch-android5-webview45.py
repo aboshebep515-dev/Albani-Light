@@ -13,6 +13,7 @@ deps.pop("@tailwindcss/vite", None)
 deps["tailwindcss"] = "3.4.17"
 dev.pop("tailwindcss", None)
 dev["@vitejs/plugin-legacy"] = "6.1.1"
+dev["acorn"] = "8.15.0"
 dev["postcss-css-variables"] = "0.19.0"
 pkg["dependencies"] = dict(sorted(deps.items()))
 pkg["devDependencies"] = dict(sorted(dev.items()))
