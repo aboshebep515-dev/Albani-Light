@@ -136,8 +136,16 @@ jobs:
           html = (root / "index.html").read_text(encoding="utf-8")
           if 'type="module"' in html or "type='module'" in html:
               raise SystemExit("Android HTML still contains a module script")
-          if "System.register" not in html or "System.import" not in html:
-              raise SystemExit("Inlined SystemJS legacy runtime or app entry is missing")
+          scripts = re.findall(r'<script[^>]*>(.*?)</script>', html, re.I | re.S)
+          inline_scripts = [body for body in scripts if len(body.strip()) > 1000]
+          if not inline_scripts:
+              raise SystemExit("Inlined legacy application script is missing")
+          joined_scripts = "\\n".join(scripts)
+          for token in ("import.meta", "export default", "export {", "?.", "??", "async function"):
+              if token in joined_scripts:
+                  raise SystemExit(f"Modern JavaScript syntax remains in Android bundle: {token}")
+          print("INLINE_SCRIPT_COUNT=" + str(len(scripts)))
+          print("LARGEST_INLINE_SCRIPT_BYTES=" + str(max(map(len, inline_scripts))))
           script_tags = [part.split(">", 1)[0] for part in html.split("<script")[1:]]
           referenced = []
           for tag in script_tags:
