@@ -76,7 +76,24 @@ css_path.write_text(css.replace(old, "@tailwind base;\n@tailwind components;\n@t
 (root / "postcss.config.cjs").write_text("""module.exports = {
   plugins: {
     tailwindcss: {},
-    'postcss-css-variables': { preserve: false },
+    'postcss-css-variables': {
+      preserve: false,
+      preserveInjectedVariables: false,
+      variables: {
+        '--tw-translate-x': '0',
+        '--tw-translate-y': '0',
+        '--tw-rotate': '0',
+        '--tw-skew-x': '0',
+        '--tw-skew-y': '0',
+        '--tw-scale-x': '1',
+        '--tw-scale-y': '1',
+        '--tw-space-y-reverse': '0',
+        '--tw-gradient-from': 'transparent',
+        '--tw-gradient-to': 'transparent',
+        '--tw-gradient-stops': 'transparent, transparent',
+        '--tw-shadow-color': 'currentColor',
+      },
+    },
     autoprefixer: { overrideBrowserslist: ['Chrome 45'] },
   },
 };
